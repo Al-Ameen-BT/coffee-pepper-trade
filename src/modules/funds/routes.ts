@@ -109,3 +109,38 @@ fundsRouter.get("/:id/movements", async (req, res, next) => {
     res.json(rows);
   } catch (err) { next(err); }
 });
+
+fundsRouter.delete("/:id", async (req, res, next) => {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const fund = await tx.fund.findUnique({ where: { id: req.params.id } });
+      if (!fund) {
+        throw new ApiError(404, "Account not found");
+      }
+
+      const [paymentsCount, loansCount, repaymentsCount, otherCount] = await Promise.all([
+        tx.payment.count({ where: { fundId: req.params.id } }),
+        tx.loan.count({ where: { fundId: req.params.id } }),
+        tx.loanRepayment.count({ where: { fundId: req.params.id } }),
+        tx.otherTransaction.count({ where: { fundId: req.params.id } }),
+      ]);
+
+      const totalUsage = paymentsCount + loansCount + repaymentsCount + otherCount;
+      if (totalUsage > 0) {
+        const reasons: string[] = [];
+        if (paymentsCount > 0) reasons.push(`${paymentsCount} payment(s)`);
+        if (loansCount > 0) reasons.push(`${loansCount} loan(s)`);
+        if (repaymentsCount > 0) reasons.push(`${repaymentsCount} repayment(s)`);
+        if (otherCount > 0) reasons.push(`${otherCount} other transaction(s)`);
+
+        throw new ApiError(
+          400,
+          `Cannot delete account "${fund.name}". It is associated with existing records: ${reasons.join(", ")}. Please remove or reassign those records first.`
+        );
+      }
+
+      await tx.fund.delete({ where: { id: req.params.id } });
+    });
+    res.status(204).send();
+  } catch (err) { next(err); }
+});

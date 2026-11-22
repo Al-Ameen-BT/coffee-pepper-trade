@@ -1,7 +1,6 @@
 import { api } from "../api.js";
 import { esc, money, fundType } from "../format.js";
-import { renderShell, toast, openModal, closeModal } from "../main.js";
-import { modalForm } from "../components/modal.js";
+import { modalForm, doubleVerifyModalForm, setupDoubleVerification } from "../components/modal.js";
 import type { FundDTO } from "../../../shared/types.js";
 
 export async function render(): Promise<void> {
@@ -9,14 +8,19 @@ export async function render(): Promise<void> {
 
   const cards = funds.length
     ? funds.map((f) => `
-      <div class="card">
-        <h3>${fundType(f.type)}</h3>
-        <p class="metric">${money(f.balance)}</p>
-        <p>${esc(f.name)}<br><small>Opening ${money(f.opening)} <button class="btn secondary sm" data-edit-opening="${f.id}" data-current-opening="${f.opening}">Edit</button>${f.bankName ? " · " + esc(f.bankName) : ""}${
-          f.accountNumberMasked
-            ? `<br><span class="muted">A/c:</span> <strong id="acc-${f.id}">${esc(f.accountNumberMasked)}</strong> <button class="btn secondary sm" data-reveal="${f.id}">Reveal</button>`
-            : ""
-        }</small></p>
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+            <h3 style="margin: 0;">${fundType(f.type)}</h3>
+            <button type="button" class="btn danger sm" data-delete-fund="${f.id}" data-fund-name="${esc(f.name)}" title="Delete account">Delete</button>
+          </div>
+          <p class="metric">${money(f.balance)}</p>
+          <p>${esc(f.name)}<br><small>Opening ${money(f.opening)} <button type="button" class="btn secondary sm" data-edit-opening="${f.id}" data-current-opening="${f.opening}">Edit</button>${f.bankName ? " · " + esc(f.bankName) : ""}${
+            f.accountNumberMasked
+              ? `<br><span class="muted">A/c:</span> <strong id="acc-${f.id}">${esc(f.accountNumberMasked)}</strong> <button type="button" class="btn secondary sm" data-reveal="${f.id}">Reveal</button>`
+              : ""
+          }</small></p>
+        </div>
       </div>
     `).join("")
     : `<div class="card empty">No accounts yet. Create one above.</div>`;
@@ -94,6 +98,34 @@ export async function render(): Promise<void> {
           render();
         } catch (err) {
           toast(err instanceof Error ? err.message : "Failed", "error");
+        }
+      });
+    });
+  });
+
+  // Wire delete-fund buttons
+  document.querySelectorAll("[data-delete-fund]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const fundId = (btn as HTMLElement).dataset.deleteFund!;
+      const fundName = (btn as HTMLElement).dataset.fundName!;
+
+      openModal(doubleVerifyModalForm(
+        "Delete Account",
+        `<p style="margin-bottom: 0.75rem;">Are you sure you want to remove account <strong>${esc(fundName)}</strong>?</p>
+         <p class="note" style="color: var(--muted); font-size: 13px;">Note: Accounts with existing payments, loans, repayments, or other transactions cannot be deleted until those records are removed.</p>`,
+        "DELETE",
+        "Delete Account"
+      ));
+
+      setupDoubleVerification("DELETE", async () => {
+        try {
+          await api.delete(`/funds/${fundId}`);
+          closeModal();
+          toast(`Account "${fundName}" deleted successfully`, "success");
+          render();
+        } catch (err) {
+          closeModal();
+          toast(err instanceof Error ? err.message : "Failed to delete account", "error");
         }
       });
     });

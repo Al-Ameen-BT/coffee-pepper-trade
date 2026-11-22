@@ -67,7 +67,35 @@ partiesRouter.put("/:id", async (req, res, next) => {
 
 partiesRouter.delete("/:id", async (req, res, next) => {
   try {
-    await prisma.party.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (tx) => {
+      const party = await tx.party.findUnique({ where: { id: req.params.id } });
+      if (!party) {
+        throw new ApiError(404, "Party not found");
+      }
+
+      const [lotsCount, paymentsCount, loansCount, invoicesCount] = await Promise.all([
+        tx.lot.count({ where: { partyId: req.params.id } }),
+        tx.payment.count({ where: { partyId: req.params.id } }),
+        tx.loan.count({ where: { partyId: req.params.id } }),
+        tx.invoice.count({ where: { partyId: req.params.id } }),
+      ]);
+
+      const totalUsage = lotsCount + paymentsCount + loansCount + invoicesCount;
+      if (totalUsage > 0) {
+        const reasons: string[] = [];
+        if (lotsCount > 0) reasons.push(`${lotsCount} lot(s)`);
+        if (paymentsCount > 0) reasons.push(`${paymentsCount} payment(s)`);
+        if (loansCount > 0) reasons.push(`${loansCount} loan(s)`);
+        if (invoicesCount > 0) reasons.push(`${invoicesCount} invoice(s)`);
+
+        throw new ApiError(
+          400,
+          `Cannot delete party "${party.name}". It is associated with existing records: ${reasons.join(", ")}. Please remove or reassign those records first.`
+        );
+      }
+
+      await tx.party.delete({ where: { id: req.params.id } });
+    });
     res.status(204).send();
   } catch (err) { next(err); }
 });

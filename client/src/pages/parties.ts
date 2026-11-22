@@ -1,6 +1,7 @@
 import { api } from "../api.js";
-import { esc, kg, money } from "../format.js";
-import { renderShell, toast } from "../main.js";
+import { esc, money } from "../format.js";
+import { renderShell, toast, openModal, closeModal } from "../main.js";
+import { modalForm, doubleVerifyModalForm, setupDoubleVerification } from "../components/modal.js";
 import type { PartyDTO } from "../../../shared/types.js";
 
 export async function render(): Promise<void> {
@@ -9,12 +10,15 @@ export async function render(): Promise<void> {
   const rows = parties.length
     ? parties.map((p) => `
       <tr>
-        <td>${esc(p.name)}</td>
-        <td>${esc(p.place || "")}</td>
-        <td>${esc(p.address || "")}</td>
-        <td>${esc(p.phone || "")}</td>
-        <td>${esc(p.role)}</td>
-        <td><a href="/ledger?party=${p.id}" data-nav="/ledger?party=${p.id}">Open ledger</a></td>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${esc(p.place || "—")}</td>
+        <td>${esc(p.address || "—")}</td>
+        <td>${esc(p.phone || "—")}</td>
+        <td><span class="badge">${esc(p.role)}</span></td>
+        <td style="white-space: nowrap; text-align: right;">
+          <a href="/ledger?party=${p.id}" data-nav="/ledger?party=${p.id}" class="btn secondary sm" style="text-decoration:none;">Open ledger</a>
+          <button type="button" class="btn danger sm" data-delete-party="${p.id}" data-party-name="${esc(p.name)}" style="margin-left: 6px;">Delete</button>
+        </td>
       </tr>
     `).join("")
     : `<tr><td colspan="6" class="empty">No parties yet. Use the form above to create one.</td></tr>`;
@@ -56,12 +60,40 @@ export async function render(): Promise<void> {
       <h3>All parties</h3>
       <div class="table-wrap">
       <table>
-        <thead><tr><th scope="col">Name</th><th scope="col">Place</th><th scope="col">Address</th><th scope="col">Phone</th><th scope="col">Role</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col">Place</th><th scope="col">Address</th><th scope="col">Phone</th><th scope="col">Role</th><th scope="col" style="text-align: right;"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       </div>
     </div>
   `);
+
+  // Wire delete-party buttons
+  document.querySelectorAll("[data-delete-party]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const partyId = (btn as HTMLElement).dataset.deleteParty!;
+      const partyName = (btn as HTMLElement).dataset.partyName!;
+
+      openModal(doubleVerifyModalForm(
+        "Delete Party",
+        `<p style="margin-bottom: 0.75rem;">Are you sure you want to delete party <strong>${esc(partyName)}</strong>?</p>
+         <p class="note" style="color: var(--muted); font-size: 13px;">Note: Parties with existing lots, payments, loans, or invoices cannot be deleted until those records are removed.</p>`,
+        "DELETE",
+        "Delete Party"
+      ));
+
+      setupDoubleVerification("DELETE", async () => {
+        try {
+          await api.delete(`/parties/${partyId}`);
+          closeModal();
+          toast(`Party "${partyName}" deleted successfully`, "success");
+          render();
+        } catch (err) {
+          closeModal();
+          toast(err instanceof Error ? err.message : "Failed to delete party", "error");
+        }
+      });
+    });
+  });
 
   document.getElementById("new-party-form")!.addEventListener("submit", async (e) => {
     e.preventDefault();

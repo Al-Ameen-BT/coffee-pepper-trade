@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { esc } from "../format.js";
 import { renderShell, toast, openModal, closeModal } from "../main.js";
+import { modalForm, doubleVerifyModalForm, setupDoubleVerification } from "../components/modal.js";
 import type { CompanyInfoDTO, ItemDTO } from "../../../shared/types.js";
 
 export async function render(): Promise<void> {
@@ -166,12 +167,19 @@ export async function render(): Promise<void> {
           <label>GSTIN <input class="upper" name="gstin" value="${esc(c.gstin)}" maxlength="15" placeholder="32APFPJ6004B1ZP"></label>
         </div>
         <div class="card">
-          <h3>Bank details</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">Bank details</h3>
+            ${
+              c.bankName || c.bankAccount || c.bankIfsc
+                ? `<button type="button" class="btn danger sm" id="remove-company-bank-btn">Remove bank details</button>`
+                : ""
+            }
+          </div>
           <p class="note">Pre-printed in the bank box of the Bill of Supply bill book.</p>
           <div class="row3">
-            <label>Bank name <input name="bankName" value="${esc(c.bankName || "")}" maxlength="120" placeholder="Canara Bank"></label>
-            <label>Bank A/c. No <input name="bankAccount" value="${esc(c.bankAccount || "")}" maxlength="30" inputmode="numeric"></label>
-            <label>Branch IFSC <input class="upper" name="bankIfsc" value="${esc(c.bankIfsc || "")}" maxlength="11" placeholder="CNRB0001234"></label>
+            <label>Bank name <input id="inp-bankName" name="bankName" value="${esc(c.bankName || "")}" maxlength="120" placeholder="Canara Bank"></label>
+            <label>Bank A/c. No <input id="inp-bankAccount" name="bankAccount" value="${esc(c.bankAccount || "")}" maxlength="30" inputmode="numeric"></label>
+            <label>Branch IFSC <input id="inp-bankIfsc" class="upper" name="bankIfsc" value="${esc(c.bankIfsc || "")}" maxlength="11" placeholder="CNRB0001234"></label>
           </div>
         </div>
         <div class="actions">
@@ -208,6 +216,42 @@ export async function render(): Promise<void> {
       saveBtn.disabled = false;
     }
   });
+
+  // Wire Remove Bank Details button
+  const removeBankBtn = document.getElementById("remove-company-bank-btn");
+  if (removeBankBtn) {
+    removeBankBtn.addEventListener("click", () => {
+      openModal(doubleVerifyModalForm(
+        "Remove Bank Details",
+        `<p style="margin-bottom: 0.75rem;">Are you sure you want to remove bank details from company settings? This will clear the bank name, account number, and IFSC printed on bills and invoices.</p>`,
+        "REMOVE",
+        "Remove Bank Details"
+      ));
+
+      setupDoubleVerification("REMOVE", async () => {
+        try {
+          await api.put("/settings/company", {
+            name: c.name,
+            tagline: c.tagline || "",
+            address: c.address || "",
+            phone: c.phone || "",
+            state: c.state || "",
+            pincode: c.pincode || "673591",
+            gstin: c.gstin || "",
+            bankName: null,
+            bankAccount: null,
+            bankIfsc: null,
+          });
+          closeModal();
+          toast("Bank details removed successfully", "success");
+          render();
+        } catch (err) {
+          closeModal();
+          toast(err instanceof Error ? err.message : "Failed to remove bank details", "error");
+        }
+      });
+    });
+  }
 
   // Wire Row-level Rate Dropdowns
   items.forEach((item) => {
