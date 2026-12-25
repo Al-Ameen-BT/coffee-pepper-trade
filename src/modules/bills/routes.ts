@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
-import { partyTrade } from "../../lib/compute.js";
+import { partyTrade, pricedKg, unpricedKg, fixingValue } from "../../lib/compute.js";
 import { getCompanyInfo } from "../../lib/company.js";
 import { getNextBookSerial, getNextBillNo } from "../../lib/billSequence.js";
 import { amountInWords } from "../../lib/amountInWords.js";
@@ -97,7 +97,7 @@ billsRouter.get("/:partyId", async (req, res, next) => {
 
     const [payments, lots, fixings, items] = await Promise.all([
       prisma.payment.findMany({ where: { partyId: party.id }, include: { fund: true }, orderBy: { date: "asc" } }),
-      prisma.lot.findMany({ where: { partyId: party.id }, include: { item: true }, orderBy: { date: "asc" } }),
+      prisma.lot.findMany({ where: { partyId: party.id }, include: { item: true, fixings: true }, orderBy: { date: "asc" } }),
       prisma.fixing.findMany({ where: { lot: { partyId: party.id } }, orderBy: { date: "desc" } }),
       prisma.item.findMany(),
     ]);
@@ -128,7 +128,7 @@ billsRouter.get("/:partyId", async (req, res, next) => {
       goodsOnFile: lots.map((l: any) => ({
         id: l.id, kind: l.kind, partyId: l.partyId, partyName: party.name, itemId: l.itemId, itemName: l.item.name,
         date: l.date.toISOString().slice(0, 10), totalKg: l.totalKg, notes: l.notes, billNo: l.billNo,
-        pricedKg: "0", unpricedKg: l.totalKg, fixingValue: "0",
+        pricedKg: pricedKg(l).toFixed(3), unpricedKg: unpricedKg(l).toFixed(3), fixingValue: fixingValue(l).toFixed(2),
       })),
       fixings: fixings.map(f => ({
         id: f.id,

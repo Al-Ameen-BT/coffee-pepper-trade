@@ -37,6 +37,17 @@ export async function render(): Promise<void> {
     `).join("")
     : `<tr><td colspan="9" class="empty">None</td></tr>`;
 
+  // Purchases and sales, and different items, are never added together.
+  const weightTotals = new Map<string, { label: string; total: number; priced: number; pending: number }>();
+  for (const l of bill.goodsOnFile) {
+    const key = `${l.kind}:${l.itemId}`;
+    const t = weightTotals.get(key) || { label: `${l.itemName} ${l.kind === "PURCHASE" ? "purchased" : "sold"}`, total: 0, priced: 0, pending: 0 };
+    t.total += Number(l.totalKg);
+    t.priced += Number(l.pricedKg);
+    t.pending += Number(l.unpricedKg);
+    weightTotals.set(key, t);
+  }
+
   renderShell(`
     
     <div class="topbar no-print">
@@ -82,16 +93,27 @@ export async function render(): Promise<void> {
       <h3>Realized sales (items sold — via payment)</h3>
       <div class="table-wrap"><table><thead><tr><th class="no-print"><span class="sr-only">Select</span></th><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col">Item</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th><th scope="col">Account</th><th scope="col">Notes</th></tr></thead><tbody>${rowPay(bill.realizedSales, false)}</tbody></table></div>
       <h3>Goods on file (not realized until payment)</h3>
-      <div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Item</th><th scope="col" class="num">Kg received / delivered</th><th scope="col">Notes</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Item</th><th scope="col" class="num">Total weight</th><th scope="col" class="num">Price-fixed</th><th scope="col" class="num">Pending (unpriced)</th><th scope="col">Notes</th></tr></thead><tbody>
         ${bill.goodsOnFile.length ? bill.goodsOnFile.map((l) => `
           <tr>
             <td>${l.date}</td>
             <td>${l.kind === "PURCHASE" ? "Purchase lot" : "Sale lot"}</td>
             <td>${esc(l.itemName)}</td>
             <td class="num">${kg(l.totalKg)}</td>
+            <td class="num">${kg(l.pricedKg)}</td>
+            <td class="num pending">${kg(l.unpricedKg)}</td>
             <td>${esc(l.notes || "")}</td>
           </tr>
-        `).join("") : `<tr><td colspan="5" class="empty">No goods lots</td></tr>`}
+        `).join("") : `<tr><td colspan="7" class="empty">No goods lots</td></tr>`}
+        ${[...weightTotals.values()].map((t) => `
+          <tr>
+            <td colspan="3"><strong>Total ${esc(t.label)}</strong></td>
+            <td class="num"><strong>${kg(t.total)}</strong></td>
+            <td class="num"><strong>${kg(t.priced)}</strong></td>
+            <td class="num pending">${kg(t.pending)}</td>
+            <td></td>
+          </tr>
+        `).join("")}
       </tbody></table></div>
       <h3>Price fixings</h3>
       <div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col">Notes</th><th scope="col">Action</th></tr></thead><tbody>
