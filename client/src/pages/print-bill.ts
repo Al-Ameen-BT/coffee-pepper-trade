@@ -122,7 +122,7 @@ export async function render(): Promise<void> {
             <div class="bb-field"><span class="lbl">Transportation Mode :</span> <span>Road</span></div>
             <div class="bb-field"><span class="lbl">Vehicle No :</span> <span>${esc(data.vehicleNo || "—")}</span></div>
             <div class="bb-field"><span class="lbl">Date &amp; Time of Supply :</span> <span>${esc(data.dateTime || data.date)}</span></div>
-            <div class="bb-field"><span class="lbl">Place of Supply :</span> <span>${esc(party.state || "Kerala")} (${esc(party.stateCode || "32")})</span></div>
+            <div class="bb-field"><span class="lbl">Place of Supply :</span> <span>${esc(party.state || "Kerala")} (${esc(party.stateCode || "—")})</span></div>
           </div>
         </div>
 
@@ -137,7 +137,7 @@ export async function render(): Promise<void> {
             <div class="bb-field"><span class="lbl">Address :</span> <span>${esc(party.address || "—")}${party.place ? `, ${esc(party.place)}` : ""}</span></div>
             <div class="bb-inline-pair">
               <div class="bb-field"><span class="lbl">State :</span> <span>${esc(party.state || "Kerala")}</span></div>
-              <div class="bb-field"><span class="lbl">State Code :</span> <span>${esc(party.stateCode || "32")}</span></div>
+              <div class="bb-field"><span class="lbl">State Code :</span> <span>${esc(party.stateCode || "—")}</span></div>
               <div class="bb-field"><span class="lbl">PIN Code :</span> <span>${esc(party.pincode || "—")}</span></div>
             </div>
             <div class="bb-field"><span class="lbl">Dispatch From :</span> <span>${esc(party.place || party.address || "Wayanad")}</span></div>
@@ -163,7 +163,7 @@ export async function render(): Promise<void> {
           <div class="bb-field"><span class="lbl">Address :</span> <span>${esc(party.address || "—")}${party.place ? `, ${esc(party.place)}` : ""}</span></div>
           <div class="bb-inline-pair">
             <div class="bb-field"><span class="lbl">State :</span> <span>${esc(party.state || "Kerala")}</span></div>
-            <div class="bb-field"><span class="lbl">State Code :</span> <span>${esc(party.stateCode || "32")}</span></div>
+            <div class="bb-field"><span class="lbl">State Code :</span> <span>${esc(party.stateCode || "—")}</span></div>
             <div class="bb-field"><span class="lbl">PIN Code :</span> <span>${esc(party.pincode || "—")}</span></div>
             <div class="bb-field"><span class="lbl">GSTIN :</span> <span>${esc(party.gstin || "Unregistered")}</span></div>
           </div>

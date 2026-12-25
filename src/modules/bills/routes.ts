@@ -6,6 +6,7 @@ import { partyTrade, pricedKg, unpricedKg, fixingValue } from "../../lib/compute
 import { getCompanyInfo } from "../../lib/company.js";
 import { getNextBookSerial, getNextBillNo } from "../../lib/billSequence.js";
 import { amountInWords } from "../../lib/amountInWords.js";
+import { gstStateCode } from "../../lib/gst.js";
 import type { PartyBill, BillRecordDTO } from "../../../shared/types.js";
 
 export const billsRouter = Router();
@@ -234,6 +235,7 @@ billsRouter.get("/formal/:fixingId", async (req, res, next) => {
     const grandTotal = Math.round((taxableValue + cgstAmount + sgstAmount + tcsAmount - tdsAmount) * 100) / 100;
 
     const company = await getCompanyInfo();
+    const partyStateCode = gstStateCode(fixing.lot.party.state || "Kerala", fixing.lot.party.gstin);
 
     res.json({
       id: fixing.id,
@@ -265,6 +267,7 @@ billsRouter.get("/formal/:fixingId", async (req, res, next) => {
         place: fixing.lot.party.place || "",
         pincode: fixing.lot.party.pincode || "",
         state: fixing.lot.party.state || "Kerala",
+        stateCode: partyStateCode,
         gstin: fixing.lot.party.gstin || "",
         phone: fixing.lot.party.phone || "",
       },
@@ -300,6 +303,7 @@ billsRouter.get("/formal/:fixingId", async (req, res, next) => {
           place: fixing.lot.party.place || "",
           pincode: fixing.lot.party.pincode || "",
           state: fixing.lot.party.state || "Kerala",
+          stateCode: partyStateCode,
           gstin: fixing.lot.party.gstin || "",
         }
       }
