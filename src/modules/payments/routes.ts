@@ -5,6 +5,7 @@ import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
 import { applyPricingQty, unpricedKg } from "../../lib/compute.js";
 import { getNextBillNo } from "../../lib/billSequence.js";
+import { reduceLoan } from "../../lib/advances.js";
 import { computeTCS } from "../../lib/tax.js";
 import type { PaymentDTO } from "../../../shared/types.js";
 
@@ -14,7 +15,8 @@ paymentsRouter.use(requireAuth);
 const paymentSchema = z.object({
   partyId: z.string().min(1),
   date: z.string(),
-  amount: z.number().positive(),
+  // Zero is allowed only when an advance covers the whole bill (checked below)
+  amount: z.number().nonnegative(),
   advanceDeducted: z.number().nonnegative().optional(),
   grossAmount: z.number().positive().optional(),
   billNo: z.string().optional(),
@@ -86,6 +88,9 @@ paymentsRouter.get("/:id", async (req, res, next) => {
 paymentsRouter.post("/", async (req, res, next) => {
   try {
     const data = paymentSchema.parse(req.body);
+    if (data.amount === 0 && !data.advanceDeductions?.length) {
+      throw new ApiError(400, "Amount must be more than zero unless an advance covers it");
+    }
 
     if (data.priceKg && data.priceKg > 0 && !(data.rate && data.rate > 0)) {
       throw new ApiError(400, "Rate is required when pricing quantity");
@@ -196,28 +201,15 @@ paymentsRouter.post("/", async (req, res, next) => {
       // Adjust loans and record AdvanceAdjustment links
       if (data.advanceDeductions && data.advanceDeductions.length > 0) {
         for (const item of data.advanceDeductions) {
-          const loan = await tx.loan.findUnique({ where: { id: item.loanId } });
-          if (loan) {
-            const bal = Number(loan.balanceAmount);
-            const newBal = Math.max(0, bal - item.amount);
-            const newStatus = newBal <= 0.001 ? "SETTLED" : "PARTIALLY_SETTLED";
-            await tx.advanceAdjustment.create({
-              data: {
-                paymentId: createdPayment.id,
-                loanId: loan.id,
-                amount: item.amount,
-                date: new Date(data.date),
-                notes: `Adjusted against payment bill ${billNo}`,
-              },
-            });
-            await tx.loan.update({
-              where: { id: loan.id },
-              data: {
-                balanceAmount: newBal,
-                status: newStatus as any,
-              },
-            });
+          const loan = await tx.loan.findUniqueOrThrow({ where: { id: item.loanId } });
+          if (item.amount > loan.balanceAmount + 0.0001) {
+            throw new ApiError(400, "The same advance cannot be deducted twice");
           }
+          await reduceLoan(tx, loan, item.amount, {
+            paymentId: createdPayment.id,
+            date: new Date(data.date),
+            notes: `Adjusted against payment bill ${billNo}`,
+          });
         }
       }
 

@@ -1,12 +1,15 @@
 /* ─── Print system ──────────────────────────────────────────────────────────
    One stylesheet for all printed output: window.print() from any page,
    the party statement (/print-statement), and the formal bill (/print-bill).
-   Rooted in the same tokens as styles.css — espresso ink, paper tints,
+   Rooted in the same tokens as styles.css — forest ink, paper tints,
    Fraunces display — so printed documents carry the same identity. */
 
 @page { size: A4 portrait; margin: 0; }
 
 .print-only { display: none; }
+
+.letterhead-mark { width: 64px; height: 64px; }
+.print-doc .letterhead-mark { display: block; margin: 0 auto; }
 
 @media print {
   @page { size: A4 portrait; margin: 0; }
@@ -43,14 +46,15 @@
   .print-only { display: block; }
 }
 
-/* ─── Printed output is strictly black and white ─────────────────────────────
-   Bills are photocopied, carbon-copied and faxed; any tint or accent colour
-   either wastes toner or prints as muddy grey. Every printed surface is forced
-   to ink-on-white. The screen UI keeps its palette — this rule is print-only. */
+/* ─── Printed content is strictly black and white ────────────────────────────
+   Any tint or accent colour behind text wastes toner or prints as muddy grey,
+   so document content is forced to ink-on-white. The company letterhead on
+   bills is the exception: its bands, logo and watermark print in colour. */
 
 @media print {
-  .print-doc,
-  .print-doc *,
+  .print-doc:not(.letter),
+  .print-doc:not(.letter) *,
+  .letter-body *,
   .bb,
   .bb *,
   #bill,
@@ -68,12 +72,14 @@
     print-color-adjust: exact !important;
   }
 
+  /* Images ignore the colour reset above */
+  .letterhead-mark { filter: grayscale(1); }
+
   /* Crisp black borders on specific structural containers — avoids turning every child into a solid box */
   .print-doc,
   .bb,
   #bill,
-  .bb-head,
-  .bb-gstin,
+  .bb-title,
   .bb-info,
   .bb-info > div,
   .bb-receiver,
@@ -102,16 +108,8 @@
     border-style: solid !important;
   }
 
-  /* The pre-printed serial stays legible as black italic, not red */
-  .bb-serial {
-    color: #000 !important;
-    font-style: italic;
-    font-weight: 700;
-  }
-
   /* Header bands that used a tint print as solid blocks — outline instead */
-  .bb-head,
-  .bb-gstin,
+  .bb-title,
   table.bb-table thead th,
   table.bb-table tfoot td,
   .bb-total-value {
@@ -148,7 +146,7 @@
   margin: 0 auto;
   background: #fff;
   padding: var(--s5);
-  box-shadow: 0 0 10px rgba(28, 20, 16, 0.15);
+  box-shadow: 0 0 10px rgba(24, 33, 26, 0.15);
   color: var(--ink);
   font-size: 14px;
   line-height: 1.4;
@@ -191,7 +189,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--s4);
-  border-bottom: 2px solid var(--espresso);
+  border-bottom: 2px solid var(--forest);
   padding-bottom: var(--s3);
   margin-bottom: var(--s4);
 }
@@ -208,7 +206,7 @@
 .print-meta .right { text-align: right; }
 .print-meta p { margin: 2px 0; }
 
-/* Bordered document table — warmer than pure black: espresso lines, paper tint header */
+/* Bordered document table — warmer than pure black: forest lines, paper tint header */
 
 table.print-table {
   width: 100%;
@@ -230,7 +228,6 @@ table.print-table th {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
-  white-space: nowrap;
 }
 
 /* Numeric columns: one right axis, figures never wrap mid-number */
@@ -285,8 +282,8 @@ table.print-table col.c-num { width: 9.8%; }
 .print-totals .num { text-align: right; }
 
 .print-totals .total-row td {
-  border-top: 2px solid var(--espresso);
-  border-bottom: 3px double var(--espresso);
+  border-top: 2px solid var(--forest);
+  border-bottom: 3px double var(--forest);
   font-weight: 700;
   font-size: 16px;
 }
@@ -320,71 +317,23 @@ table.print-table col.c-num { width: 9.8%; }
   font-size: 13px;
   line-height: 1.45;
   /* Light cream-pink bill-book paper (screen preview) */
-  background: #faf3ea;
+  background: #f1f6ea;
 }
 
 .bb-rule-box { border: 1px solid var(--ink); }
 
-/* Header band */
+/* Document title */
 
-.bb-head {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: var(--s3);
-  align-items: start;
+.bb-title {
+  border: 1px solid var(--ink);
   background: var(--bb-pink);
-  border: 1px solid var(--ink);
-  padding: var(--s2) var(--s3);
-}
-
-.bb-form-name {
-  display: inline-block;
-  border: 1px solid var(--ink);
-  background: #fff;
-  padding: 4px 10px;
+  padding: 6px var(--s3);
+  text-align: center;
   font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-size: 14px;
+  letter-spacing: 0.06em;
 }
-
-.bb-head-center { text-align: center; }
-
-.bb-head-center h1 {
-  font-size: 22px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  margin: 0;
-}
-
-.bb-tagline {
-  margin: 2px 0 0;
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.bb-addr {
-  margin: 2px 0 0;
-  font-size: 12px;
-  letter-spacing: 0.02em;
-}
-
-.bb-head-right {
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-align: right;
-}
-
-.bb-gstin {
-  border: 1px solid var(--ink);
-  border-top: 0;
-  padding: 4px var(--s4);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
+.bb-title small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
 
 /* Fillable field: label + dotted rule that flexes */
 
@@ -406,17 +355,9 @@ table.print-table col.c-num { width: 9.8%; }
 
 .bb-fill.wide { min-width: 120px; }
 
-/* Pre-printed red serial number (bill-book convention) */
+/* Serial number: same font and size as its label, set apart by colour only */
 
-.bb-serial {
-  color: var(--bb-red);
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-  padding: 0 4px;
-}
+.bb-serial { color: var(--bb-red); font-weight: 600; }
 
 /* Top information block: two ruled columns */
 
@@ -709,4 +650,90 @@ table.bb-table tfoot td {
   .purchase-invoice .bb-party-grid > div:first-child {
     border-right: 0.5pt solid #333;
   }
+}
+
+.print-section { margin: var(--s5) 0 0; }
+.print-section + table.print-table { margin-top: var(--s2); }
+.print-doc .loan-table th:nth-child(2) { width: 42%; }
+
+/* ─── Company letterhead (bills) ─────────────────────────────────────────────
+   Follows the company's letterhead document, including its exact colours. */
+
+.print-doc.letter {
+  --lh-green: #1b4b04;
+  --lh-clay: #9f3902;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.lh-bands { display: flex; gap: 1.6mm; height: 5.6mm; }
+.lh-bands i { background: var(--lh-green); flex: 1; }
+.lh-bands i:last-child { background: var(--lh-clay); flex: 0 0 50mm; }
+.lh-foot { border-top: 1px solid var(--lh-clay); padding-top: 1.3mm; height: 7mm; }
+.lh-foot i { background: var(--lh-clay); flex: 0 0 50mm; }
+.lh-foot i:last-child { background: var(--lh-green); flex: 1; }
+
+.lh-main {
+  display: grid;
+  grid-template-columns: 64mm 1fr;
+  align-items: center;
+  margin-top: 1mm;
+  border-top: 1px solid var(--lh-green);
+  background: #f6f9f4;
+}
+.lh-main img { width: 48mm; height: auto; margin: 3mm auto; }
+.lh-main > div { align-self: stretch; display: flex; flex-direction: column; justify-content: center; border-left: 1px solid var(--lh-clay); padding: 0 5mm; }
+.lh-main h1 { font-family: Georgia, "Fraunces", serif; font-size: 30px; line-height: 1.2; letter-spacing: 0.02em; color: var(--lh-green); }
+.lh-main p { margin: 4px 0 0; }
+.lh-main .lh-tagline { font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--lh-clay); }
+.lh-main .lh-address { color: #4b5563; letter-spacing: 0.02em; }
+
+.lh-contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 1.8mm 10mm;
+  background: var(--lh-green);
+  border-bottom: 2px solid var(--lh-clay);
+  color: #fff;
+  font-size: 12.5px;
+}
+.lh-contact span + span { border-left: 1px solid; margin-left: 4mm; padding-left: 4mm; }
+
+.lh-watermark { position: absolute; left: 50%; top: 52%; width: 104mm; height: auto; transform: translateX(-50%); opacity: 0.055; }
+.letter-body { position: relative; flex: 1; padding: var(--s5); }
+.letter-body.bb { background: none; }
+
+@media print {
+  .print-doc.letter {
+    padding: 0 !important;
+    /* Just under A4 so rounding never pushes the footer onto a second sheet */
+    min-height: 296mm !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .letter .letter-body { padding: 5mm 10mm !important; }
+  /* Let the watermark show through the bill */
+  .letter .letter-body,
+  .letter .letter-body * { background: transparent !important; }
+  .letter .letter-body .bb-serial { color: var(--bb-red) !important; }
+}
+
+/* On a phone the sheet keeps its layout; only the header stacks tighter */
+@media screen and (max-width: 700px) {
+  .lh-main { grid-template-columns: 110px 1fr; }
+  .lh-main img { width: 90px; }
+  .lh-main h1 { font-size: 18px; }
+  .lh-main .lh-tagline { letter-spacing: 0.08em; }
+}
+
+/* Statements can run past one sheet: give every sheet its own margin, so page 2
+   does not start at the paper's edge, and never split a row across sheets */
+@page statement { size: A4 portrait; margin: 8mm 10mm; }
+@media print {
+  .print-doc.statement { page: statement; padding: 0 !important; page-break-inside: auto !important; break-inside: auto !important; }
+  .statement tr, .statement .print-totals { break-inside: avoid; }
+  .statement .print-section { break-after: avoid; }
 }

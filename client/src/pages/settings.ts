@@ -48,11 +48,11 @@ export async function render(): Promise<void> {
           <span id="sgst-lbl-${it.id}" style="font-weight:600;">${cgst.toFixed(2)}%</span>
         </td>
         <td class="num">
-          <span class="tag gold" id="total-badge-${it.id}">${totalGst.toFixed(2)}%</span>
+          <span class="tag clay" id="total-badge-${it.id}">${totalGst.toFixed(2)}%</span>
         </td>
         <td>
           <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center;">
-            <button class="btn gold sm" data-quick-save="${it.id}">Save to DB</button>
+            <button class="btn clay sm" data-quick-save="${it.id}">Save to DB</button>
             <button class="btn secondary sm" data-edit-item="${it.id}">Custom</button>
           </div>
         </td>
@@ -80,7 +80,7 @@ export async function render(): Promise<void> {
               <strong>Whenever an invoice or bill is generated for a product, it will automatically follow the GST rate set here.</strong>
             </p>
           </div>
-          <button class="btn gold sm" id="add-product-btn" type="button">+ Add Product</button>
+          <button class="btn clay sm" id="add-product-btn" type="button">+ Add Product</button>
         </div>
 
         <div class="table-wrap">
@@ -104,7 +104,7 @@ export async function render(): Promise<void> {
       </div>
 
       <!-- Specification: Where GST values are applied on invoices & bills -->
-      <div class="card" style="border-left: 4px solid var(--gold); background: #fdfcf9;">
+      <div class="card" style="border-left: 4px solid var(--clay); background: #fdfcf9;">
         <h3 style="display:flex; align-items:center; gap:8px;">
           <span>📋</span> How Invoices Follow the Setted GST
         </h3>
@@ -116,7 +116,7 @@ export async function render(): Promise<void> {
           <!-- Sales Invoice Specification -->
           <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:16px;">
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
-              <span class="tag gold" style="font-weight:700;">SALES BILLS</span>
+              <span class="tag clay" style="font-weight:700;">SALES BILLS</span>
               <strong>Tax Invoice Cum Bill of Supply</strong>
             </div>
             <ul style="font-size:12.5px; line-height:1.6; margin:0; padding-left:18px; color:#333;">
@@ -160,11 +160,14 @@ export async function render(): Promise<void> {
           </div>
           <label>Address <textarea name="address" rows="2" maxlength="200">${esc(c.address)}</textarea></label>
           <div class="row3">
-            <label>Phone <input name="phone" value="${esc(c.phone)}" placeholder="9447204847"></label>
+            <label>Phone <input name="phone" value="${esc(c.phone)}" placeholder="9497644377, 9447204847"></label>
             <label>State <input name="state" value="${esc(c.state)}" placeholder="Kerala"></label>
             <label>Pin code <input name="pincode" value="${esc(c.pincode || "673591")}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="673591"></label>
           </div>
-          <label>GSTIN <input class="upper" name="gstin" value="${esc(c.gstin)}" maxlength="15" placeholder="32APFPJ6004B1ZP"></label>
+          <div class="row">
+            <label>GSTIN <input class="upper" name="gstin" value="${esc(c.gstin)}" maxlength="15" placeholder="32APFPJ6004B1ZP"></label>
+            <label>Email <input type="email" name="email" value="${esc(c.email)}" maxlength="120"></label>
+          </div>
         </div>
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -183,7 +186,7 @@ export async function render(): Promise<void> {
           </div>
         </div>
         <div class="actions">
-          <button class="btn gold" type="submit" id="company-save">Save company details</button>
+          <button class="btn clay" type="submit" id="company-save">Save company details</button>
         </div>
       </form>
     </div>
@@ -202,6 +205,7 @@ export async function render(): Promise<void> {
         tagline: fd.get("tagline") || "",
         address: fd.get("address") || "",
         phone: fd.get("phone") || "",
+        email: fd.get("email") || "",
         state: fd.get("state") || "",
         pincode: fd.get("pincode") || "673591",
         gstin: (fd.get("gstin") as string || "").toUpperCase(),
@@ -275,9 +279,9 @@ export async function render(): Promise<void> {
     }
   });
 
-  // Wire Quick Save to DB buttons
+  // A changed rate or HSN code saves at once; the button saves the row again on demand
   document.querySelectorAll("[data-quick-save]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    const save = async () => {
       const id = (btn as HTMLElement).dataset.quickSave!;
       const item = items.find((it) => it.id === id);
       if (!item) return;
@@ -293,8 +297,9 @@ export async function render(): Promise<void> {
       const cgstRate = Math.round((totalRate / 2) * 100) / 100;
       const hsnCode = hsnInput ? hsnInput.value.trim() : (item.hsnCode || "");
 
-      saveBtn.disabled = true;
-      const originalText = saveBtn.textContent;
+      // One save at a time per row, so an older value can never overwrite a newer one
+      const lock = (on: boolean) => { for (const el of [sel, hsnInput, saveBtn]) if (el) el.disabled = on; };
+      lock(true);
       saveBtn.textContent = "Saving...";
 
       try {
@@ -313,16 +318,22 @@ export async function render(): Promise<void> {
         saveBtn.style.background = "#2e7d32";
         toast(`Updated "${item.name}" in DB: GST ${totalRate}% (CGST ${cgstRate}% + SGST ${cgstRate}%). Invoices will follow this rate.`, "success");
 
+        lock(false);
         setTimeout(() => {
-          saveBtn.disabled = false;
-          saveBtn.textContent = originalText;
+          saveBtn.textContent = "Save to DB";
           saveBtn.style.background = "";
         }, 1500);
       } catch (err) {
-        saveBtn.disabled = false;
-        saveBtn.textContent = originalText;
+        lock(false);
+        saveBtn.textContent = "Save to DB";
         toast(err instanceof Error ? err.message : "Failed to update GST rate in DB", "error");
       }
+    };
+    const id = (btn as HTMLElement).dataset.quickSave!;
+    btn.addEventListener("click", save);
+    document.getElementById(`hsn-${id}`)?.addEventListener("change", save);
+    document.getElementById(`rate-sel-${id}`)?.addEventListener("change", (e) => {
+      if ((e.target as HTMLSelectElement).value !== "custom") save();
     });
   });
 
@@ -366,7 +377,7 @@ export async function render(): Promise<void> {
         </div>
 
         <div class="actions" style="margin-top:12px;">
-          <button class="btn gold" type="submit">${isEdit ? "Update Product" : "Save Product"}</button>
+          <button class="btn clay" type="submit">${isEdit ? "Update Product" : "Save Product"}</button>
           <button class="btn secondary" type="button" onclick="closeModal()">Cancel</button>
         </div>
       </form>

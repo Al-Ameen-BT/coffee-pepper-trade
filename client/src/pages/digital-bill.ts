@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { esc, money, kg, today } from "../format.js";
+import { letterhead } from "../components/letterhead.js";
 import { toast } from "../main.js";
 import type { BillRecordDTO, CompanyInfoDTO } from "../../../shared/types.js";
 
@@ -53,26 +54,13 @@ export async function render(): Promise<void> {
       <button class="btn secondary" onclick="copyBillLink()">Copy link</button>
       <button class="btn secondary" onclick="shareBill()">Share</button>
       <a href="/print-bill?fixingId=${bill.id}" class="btn secondary">Print / PDF</a>
-      <button class="btn gold" onclick="window.print()">Print bill</button>
+      <button class="btn clay" onclick="window.print()">Print bill</button>
     </div>
 
-    <div class="print-doc">
+    ${letterhead(company, `
       <div class="center" style="margin-bottom: var(--s2)">
         <p class="doc-title" style="margin: 0">${isPurchase ? "Purchase Invoice" : "TAX INVOICE CUM BILL OF SUPPLY"}</p>
         ${isPurchase ? `<p class="doc-sub" style="margin: 2px 0 0; font-size: 12px; font-weight: 600;">(purchase from unregistered)</p>` : ""}
-      </div>
-
-      <div class="print-head">
-        <div>
-          <h1>${esc(company.name)}</h1>
-          <p><strong>${esc(company.tagline)}</strong></p>
-          <p class="doc-sub">${esc(company.address)}</p>
-        </div>
-        <div class="right">
-          <p><strong>GSTIN:</strong> ${esc(company.gstin)}</p>
-          <p><strong>Phone:</strong> ${esc(company.phone)}</p>
-          <p><strong>State:</strong> ${esc(company.state)}, <strong>Code:</strong> ${esc(company.stateCode)}</p>
-        </div>
       </div>
 
       <div class="print-meta">
@@ -150,7 +138,7 @@ export async function render(): Promise<void> {
           <div class="sign-box-line">Authorised Signatory</div>
         </div>
       </div>
-    </div>
+    `)}
   `;
 
   // Sharing: copy link, or hand off to WhatsApp / other apps on a phone

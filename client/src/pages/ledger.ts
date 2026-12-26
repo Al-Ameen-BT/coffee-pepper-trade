@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { esc, money, kg } from "../format.js";
 import { renderShell } from "../main.js";
+import { loanTable } from "../components/loan-rows.js";
 import type { PartyLedger, PartyDTO, ItemDTO } from "../../../shared/types.js";
 
 export async function render(): Promise<void> {
@@ -155,6 +156,11 @@ export async function render(): Promise<void> {
       </table>
       </div>
     </div>
+    <div class="card">
+      <h3>Loans & advances</h3>
+      <p class="note">Advances reduce automatically as prices are fixed. They are kept apart from the cash outstanding above.</p>
+      <div class="table-wrap">${loanTable(ledger.loanRows)}</div>
+    </div>
   `);
 
   document.querySelector(".date-filter")?.addEventListener("submit", (e) => {
@@ -177,6 +183,12 @@ export async function render(): Promise<void> {
       const balNum = Number(r.balance);
       const balStr = balNum >= 0 ? r.balance + " Dr" : (-balNum).toFixed(2) + " Cr";
       csv += `"${r.date}","${r.particular.replace(/"/g, '""')}","${r.debit !== "0" ? r.debit : ""}","${r.credit !== "0" ? r.credit : ""}","${balStr}"\n`;
+    }
+    if (ledger.loanRows.length) {
+      csv += "\nLoans & Advances\nDate,Particulars,Debit,Credit,Balance\n";
+      for (const r of ledger.loanRows) {
+        csv += `"${r.date}","${r.particular.replace(/"/g, '""')}","${Number(r.debit) || ""}","${Number(r.credit) || ""}","${Math.abs(Number(r.balance)).toFixed(2)} ${Number(r.balance) >= 0 ? "Dr" : "Cr"}"\n`;
+      }
     }
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");

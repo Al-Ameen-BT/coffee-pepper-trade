@@ -2,7 +2,8 @@ import { Router } from "express";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
-import { ledgerRows, partyTrade, partyUnpriced, partyCommodity } from "../../lib/compute.js";
+import { ledgerRows, loanRows, partyTrade, partyUnpriced, partyCommodity } from "../../lib/compute.js";
+import { loanHistoryInclude } from "../../lib/advances.js";
 import type { PartyLedger } from "../../../shared/types.js";
 
 export const ledgerRouter = Router();
@@ -64,10 +65,11 @@ ledgerRouter.get("/:partyId", async (req, res, next) => {
     const party = await prisma.party.findUnique({ where: { id: req.params.partyId } });
     if (!party) throw new ApiError(404, "Party not found");
 
-    const [lots, payments, items] = await Promise.all([
+    const [lots, payments, items, loans] = await Promise.all([
       prisma.lot.findMany({ where: { partyId: party.id }, include: { fixings: true } }),
       prisma.payment.findMany({ where: { partyId: party.id }, include: { fund: true } }),
       prisma.item.findMany(),
+      prisma.loan.findMany({ where: { partyId: party.id }, include: loanHistoryInclude }),
     ]);
 
     const startDate = req.query.startDate as string | undefined;
@@ -119,6 +121,7 @@ ledgerRouter.get("/:partyId", async (req, res, next) => {
     const result: PartyLedger = {
       party: { id: party.id, name: party.name, phone: party.phone, role: party.role, place: party.place, address: party.address, createdAt: party.createdAt.toISOString() },
       rows,
+      loanRows: loanRows(loans).filter((r) => (!startDate || r.date >= startDate) && (!endDate || r.date <= endDate)),
       totalPaid: trade.paid.toFixed(2),
       totalReceived: trade.received.toFixed(2),
       net: trade.net.toFixed(2),

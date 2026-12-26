@@ -5,6 +5,8 @@ import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
 import { pricedKg, unpricedKg, fixingValue } from "../../lib/compute.js";
 import { getNextBillNo } from "../../lib/billSequence.js";
+import { round2 } from "../../lib/gst.js";
+import { applyAdvances, releaseAdvances } from "../../lib/advances.js";
 import { computeTCS } from "../../lib/tax.js";
 import type { LotDTO } from "../../../shared/types.js";
 
@@ -119,9 +121,10 @@ lotsRouter.post("/", async (req, res, next) => {
           const kgVal = initialFixKg;
           const rate = data.rate;
           const tcs = await computeTCS(tx, data.partyId, new Date(data.date), kgVal * rate);
-          await tx.fixing.create({
+          const fixing = await tx.fixing.create({
             data: { lotId: created.id, date: new Date(data.date), kg: kgVal, rate, notes: "Entered with lot", billNo: initialBillNo, ...tcs },
           });
+          await applyAdvances(tx, fixing.id);
         }
 
       return created;
@@ -152,8 +155,11 @@ lotsRouter.put("/:id", async (req, res, next) => {
 
 lotsRouter.delete("/:id", async (req, res, next) => {
   try {
-    await prisma.fixing.deleteMany({ where: { lotId: req.params.id } });
-    await prisma.lot.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (tx) => {
+      await releaseAdvances(tx, req.params.id);
+      await tx.fixing.deleteMany({ where: { lotId: req.params.id } });
+      await tx.lot.delete({ where: { id: req.params.id } });
+    });
     res.status(204).send();
   } catch (err) { next(err); }
 });
@@ -223,12 +229,19 @@ lotsRouter.post("/:id/fixings", async (req, res, next) => {
       });
 
 
+      const advanceApplied = await applyAdvances(tx, created.id);
+
       if (data.settleNow && data.fundId && payBillNo) {
+        // Cash moves only for what the advance did not already cover
+        const gross = data.kg * data.rate;
+        const advanceDeducted = Math.min(advanceApplied, gross);
         const payment = await tx.payment.create({
           data: {
             partyId: lot.partyId,
             date: new Date(data.date),
-            amount: data.kg * data.rate,
+            amount: round2(gross - advanceDeducted),
+            advanceDeducted,
+            grossAmount: gross,
             direction: lot.kind === "PURCHASE" ? "PAY" : "RECEIVE",
             tradeType: lot.kind as "PURCHASE" | "SALE",
             fundId: data.fundId,
@@ -242,7 +255,7 @@ lotsRouter.post("/:id/fixings", async (req, res, next) => {
         await tx.fixing.update({ where: { id: created.id }, data: { paymentId: payment.id } });
       }
 
-      return created;
+      return { ...created, advanceApplied };
     });
 
     res.status(201).json(fixing);

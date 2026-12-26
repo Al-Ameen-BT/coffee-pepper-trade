@@ -27,11 +27,11 @@ export async function render(): Promise<void> {
         <label>Date <input required type="date" name="date" value="${today()}"></label>
         <label>Gross Amount ₹ <input required type="number" step="0.01" min="0.01" name="grossAmount" id="pay-gross" placeholder="Auto-fills from kg × rate"></label>
         <div id="advance-box" class="advance-box" hidden>
-          <h4>Deduct from active harvest advances</h4>
+          <h4>Deduct from loans and advances</h4>
           <div id="advance-list" class="stack"></div>
           <p class="note">Advance deduction: <strong id="adv-deduct-total">₹0</strong></p>
         </div>
-        <label>Net Cash to Pay / Receive ₹ <input required type="number" step="0.01" min="0.01" name="amount" id="pay-net" placeholder="Net cash after advance deduction"></label>
+        <label>Net Cash to Pay / Receive ₹ <input required type="number" step="0.01" min="0" name="amount" id="pay-net" placeholder="Net cash after advance deduction"></label>
         <label>Transaction type
           <select required name="tradeType" id="pay-trade-type">
             <option value="PURCHASE">Purchase (Pay) — money given to supplier</option>
@@ -56,7 +56,7 @@ export async function render(): Promise<void> {
           <label>Account <select required name="fundId" id="pay-account"></select></label>
         </div>
         <label>Notes <input name="notes" placeholder="Bill no., cheque no., UPI, etc."></label>
-        <div class="actions"><button class="btn gold" type="submit">Save payment</button></div>
+        <div class="actions"><button class="btn clay" type="submit">Save payment</button></div>
       </form>
     </div>
     <div class="card">
@@ -74,7 +74,7 @@ export async function render(): Promise<void> {
               <td>${p.fundName}</td>
               <td class="num">${p.priceKg ? kg(p.priceKg) : "—"}</td>
               <td class="num">${money(p.grossAmount ?? p.amount)}</td>
-              <td class="num">${Number(p.advanceDeducted) > 0 ? `<span class="tag gold">− ${money(p.advanceDeducted!)}</span>` : "—"}</td>
+              <td class="num">${Number(p.advanceDeducted) > 0 ? `<span class="tag clay">− ${money(p.advanceDeducted!)}</span>` : "—"}</td>
               <td class="num"><strong>${money(p.amount)}</strong></td>
               <td>${esc(p.notes || "")}</td>
               <td><a href="/invoice/new?paymentId=${p.id}" class="btn secondary sm">Create invoice</a></td>
@@ -109,13 +109,17 @@ export async function render(): Promise<void> {
   const advanceList = document.getElementById("advance-list")!;
   const advDeductTotalEl = document.getElementById("adv-deduct-total")!;
 
+  const tradeSel = document.getElementById("pay-trade-type") as HTMLSelectElement;
+  const itemSel = document.querySelector('[name=itemId]') as HTMLSelectElement;
+  const dateEl = document.querySelector('#payment-form [name=date]') as HTMLInputElement;
+
   let currentAdvances: LoanDTO[] = [];
 
   async function loadPartyAdvances() {
     const partyId = partySel.value;
     try {
       const loans = await api.get<LoanDTO[]>(`/loans?partyId=${partyId}`);
-      currentAdvances = loans.filter((l) => Number(l.balanceAmount) > 0 && (l.kind === "ADVANCE_GIVEN" || l.kind === "LOAN_GIVEN"));
+      currentAdvances = loans.filter((l) => Number(l.balanceAmount) > 0 && (tradeSel.value === "PURCHASE" ? ["ADVANCE_GIVEN", "LOAN_GIVEN"] : ["ADVANCE_TAKEN", "LOAN_TAKEN"]).includes(l.kind)).reverse(); // API is newest first; use the oldest advance first
       if (currentAdvances.length > 0) {
         advanceBox.hidden = false;
         advanceList.innerHTML = currentAdvances.map((adv) => `
@@ -126,14 +130,17 @@ export async function render(): Promise<void> {
         `).join("");
 
         document.querySelectorAll(".adv-check").forEach((cb) => {
-          cb.addEventListener("change", syncNetFromAdvances);
+          cb.addEventListener("change", () => {
+            (cb as HTMLElement).dataset.touched = "1";
+            syncNetFromAdvances();
+          });
         });
       } else {
         advanceBox.hidden = true;
         advanceList.innerHTML = "";
         advDeductTotalEl.textContent = "₹0";
       }
-      syncNetFromAdvances();
+      syncGrossAmount();
     } catch {
       advanceBox.hidden = true;
     }
@@ -172,6 +179,13 @@ export async function render(): Promise<void> {
     if (qty > 0 && rate > 0) {
       grossEl.value = (qty * rate).toFixed(2);
     }
+    // Pricing goods uses up matching advances by default; a box the user has clicked is left alone
+    document.querySelectorAll<HTMLInputElement>(".adv-check").forEach((cb) => {
+      if (cb.dataset.touched) return;
+      const adv = currentAdvances.find((l) => l.id === cb.dataset.advId)!;
+      cb.checked = qty > 0 && rate > 0 && adv.kind.startsWith("ADVANCE") && adv.date <= dateEl.value
+        && (!adv.itemId || !itemSel.value || adv.itemId === itemSel.value);
+    });
     syncNetFromAdvances();
   }
 
@@ -179,6 +193,9 @@ export async function render(): Promise<void> {
   rateEl.addEventListener("input", syncGrossAmount);
   grossEl.addEventListener("input", syncNetFromAdvances);
   partySel.addEventListener("change", loadPartyAdvances);
+  tradeSel.addEventListener("change", loadPartyAdvances);
+  itemSel.addEventListener("change", syncGrossAmount);
+  dateEl.addEventListener("change", syncGrossAmount);
   loadPartyAdvances();
 
   document.getElementById("payment-form")!.addEventListener("submit", async (e) => {

@@ -2,7 +2,8 @@ import { Router } from "express";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
-import { partyTrade, pricedKg, unpricedKg, fixingValue } from "../../lib/compute.js";
+import { loanRows, partyTrade, pricedKg, unpricedKg, fixingValue } from "../../lib/compute.js";
+import { loanHistoryInclude } from "../../lib/advances.js";
 import { getCompanyInfo } from "../../lib/company.js";
 import { getNextBookSerial, getNextBillNo } from "../../lib/billSequence.js";
 import { amountInWords } from "../../lib/amountInWords.js";
@@ -96,11 +97,12 @@ billsRouter.get("/:partyId", async (req, res, next) => {
     const party = await prisma.party.findUnique({ where: { id: req.params.partyId } });
     if (!party) throw new ApiError(404, "Party not found");
 
-    const [payments, lots, fixings, items] = await Promise.all([
+    const [payments, lots, fixings, items, loans] = await Promise.all([
       prisma.payment.findMany({ where: { partyId: party.id }, include: { fund: true }, orderBy: { date: "asc" } }),
       prisma.lot.findMany({ where: { partyId: party.id }, include: { item: true, fixings: true }, orderBy: { date: "asc" } }),
       prisma.fixing.findMany({ where: { lot: { partyId: party.id } }, orderBy: { date: "desc" } }),
       prisma.item.findMany(),
+      prisma.loan.findMany({ where: { partyId: party.id }, include: loanHistoryInclude }),
     ]);
 
     const itemNameById = new Map(items.map((i) => [i.id, i.name]));
@@ -131,9 +133,11 @@ billsRouter.get("/:partyId", async (req, res, next) => {
         date: l.date.toISOString().slice(0, 10), totalKg: l.totalKg, notes: l.notes, billNo: l.billNo,
         pricedKg: pricedKg(l).toFixed(3), unpricedKg: unpricedKg(l).toFixed(3), fixingValue: fixingValue(l).toFixed(2),
       })),
+      loanRows: loanRows(loans),
       fixings: fixings.map(f => ({
         id: f.id,
         lotId: f.lotId,
+        paymentId: f.paymentId,
         date: f.date.toISOString().slice(0, 10),
         kg: f.kg.toString(),
         rate: f.rate.toString(),
@@ -254,6 +258,7 @@ billsRouter.get("/formal/:fixingId", async (req, res, next) => {
         address: company.address,
         pincode: company.pincode || "673591",
         phone: company.phone,
+        email: company.email,
         state: company.state,
         stateCode: company.stateCode || "32",
         bankName: company.bankName,

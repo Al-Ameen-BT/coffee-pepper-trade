@@ -77,13 +77,13 @@ export async function render(): Promise<void> {
         <td>${esc(b.itemName)} <span class="muted">${b.hsnCode}</span></td>
         <td class="num">${kg(b.kg)}</td>
         <td class="num">${money(b.rate)}</td>
-        <td class="num">${Number(b.tcsAmount) > 0 ? `<span class="tag gold">+ ${money(b.tcsAmount!)}</span>` : "—"}</td>
+        <td class="num">${Number(b.tcsAmount) > 0 ? `<span class="tag clay">+ ${money(b.tcsAmount!)}</span>` : "—"}</td>
         <td class="num">${Number(b.tdsAmount) > 0 ? `<span class="tag warn">− ${money(b.tdsAmount!)}</span>` : "—"}</td>
         <td class="num"><strong>${money(b.netAmount)}</strong></td>
         <td class="nowrap">${b.paid ? `<span class="tag ok">Paid</span>${b.paymentBillNo ? ` <small class="muted">${esc(b.paymentBillNo)}</small>` : ""}` : '<span class="tag warn">Unpaid</span>'}</td>
         <td><div class="actions">
           <a href="/bill/${b.id}" class="btn secondary sm">Digital Bill</a>
-          <a href="/print-bill?fixingId=${b.id}&kind=${b.kind}" class="btn ${b.kind === "SALE" ? "gold" : "secondary"} sm">${b.kind === "SALE" ? "Tax Invoice" : "Purchase Invoice"}</a>
+          <a href="/print-bill?fixingId=${b.id}&kind=${b.kind}" class="btn ${b.kind === "SALE" ? "clay" : "secondary"} sm">${b.kind === "SALE" ? "Tax Invoice" : "Purchase Invoice"}</a>
         </div></td>
       </tr>
     `).join("")
@@ -97,7 +97,7 @@ export async function render(): Promise<void> {
       </div>
       <div class="actions">
         <a href="/print-bill?kind=PURCHASE" class="btn secondary">Purchase Invoice</a>
-        <a href="/print-bill?kind=SALE" class="btn gold">Tax Invoice Generator</a>
+        <a href="/print-bill?kind=SALE" class="btn clay">Tax Invoice Generator</a>
         <a href="/bill-book" class="btn secondary">Blank Bill Book</a>
       </div>
     </div>

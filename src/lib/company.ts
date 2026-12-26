@@ -10,7 +10,8 @@ export const COMPANY_DEFAULTS: CompanyInfoDTO = {
   state: "Kerala",
   pincode: "673591",
   stateCode: "32",
-  phone: "9447204847",
+  phone: "9497644377, 9447204847",
+  email: "uzhunnungal@gmail.com",
   bankName: null,
   bankAccount: null,
   bankIfsc: null,
@@ -28,6 +29,8 @@ export async function getCompanyInfo(): Promise<CompanyInfoDTO> {
     pincode: row.pincode || "673591",
     stateCode: row.stateCode,
     phone: row.phone,
+    // null = never set (rows older than this field); "" = deliberately blank
+    email: row.email ?? COMPANY_DEFAULTS.email,
     bankName: row.bankName,
     bankAccount: row.bankAccount,
     bankIfsc: row.bankIfsc,

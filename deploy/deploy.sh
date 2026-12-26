@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# First-time server setup: Node, PM2, MySQL, .env, app, nginx. Safe to run again: it never
+# clears a database. For routine releases run deploy/update.sh instead.
+
 # Always navigate to the repository root directory regardless of where the script is called from
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -20,16 +23,16 @@ fi
 if [ -f "${SCRIPT_DIR}/.env" ] && [ ! -f "${ROOT_DIR}/.env" ]; then
     echo "==> Moving .env from deploy/ to project root..."
     mv "${SCRIPT_DIR}/.env" "${ROOT_DIR}/.env"
-elif [ -f "${SCRIPT_DIR}/.env" ] && [ -f "${ROOT_DIR}/.env" ]; then
-    # Remove stale deploy/.env to avoid confusion
-    rm -f "${SCRIPT_DIR}/.env"
 fi
 
-# 1. Pull latest changes if running from a git repository
+# 1. Refuse a configuration that would silently point the app at a different, empty database
+if [ -f "${ROOT_DIR}/.env" ] && ! grep -qE '^DATABASE_URL="?mysql://' "${ROOT_DIR}/.env"; then
+    echo "ERROR: .env exists but DATABASE_URL is not a mysql:// URL. Nothing was changed." >&2
+    echo "       Move any existing data to MySQL first, then set DATABASE_URL in .env." >&2
+    exit 1
+fi
 if [ -d .git ]; then
-    echo "==> Fetching git updates..."
     git config --global --add safe.directory "${ROOT_DIR}" 2>/dev/null || true
-    git pull origin main || echo "==> Note: git pull had warnings or local changes, continuing..."
 fi
 
 # 2. Provision / Verify Node.js and npm Installation
@@ -101,107 +104,52 @@ fi
 DB_NAME="hilltrade"
 DB_USER="hilltrade"
 
-# Extract existing password if already configured in .env
-EXISTING_PASS=""
-if [ -f "${ROOT_DIR}/.env" ]; then
-    EXISTING_PASS=$(grep -E '^DATABASE_URL=' "${ROOT_DIR}/.env" | sed -nE 's/.*mysql:\/\/[^:]+:([^@]+)@.*/\1/p' || true)
-fi
-
-if [ -n "${EXISTING_PASS}" ]; then
-    DB_PASS="${EXISTING_PASS}"
-else
-    DB_PASS="ht_$(openssl rand -hex 12)"
-fi
-
-echo "==> Setting up MySQL database '${DB_NAME}' and user '${DB_USER}'..."
-$MYSQL_CMD -e "CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-$MYSQL_CMD -e "CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';"
-$MYSQL_CMD -e "ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';"
-$MYSQL_CMD -e "GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';"
-$MYSQL_CMD -e "FLUSH PRIVILEGES;"
-echo "==> MySQL database and permissions configured."
-
-# 4. Ensure .env exists and is configured for MySQL
-MYSQL_URL="mysql://${DB_USER}:${DB_PASS}@127.0.0.1:3306/${DB_NAME}"
-
 # Try fetching EC2 public IP from AWS metadata or external IP service
 PUBLIC_IP=$(curl -s --connect-timeout 2 http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || curl -s --connect-timeout 2 ifconfig.me 2>/dev/null || echo "localhost")
 
+# 4. Create the database and .env, only when this server has no .env yet
 if [ ! -f "${ROOT_DIR}/.env" ]; then
-    echo "==> .env not found. Generating production configuration with MySQL..."
-    JWT_SECRET=$(openssl rand -hex 32)
-    ENCRYPTION_KEY=$(openssl rand -hex 16)
-    
-    cat <<EOF > "${ROOT_DIR}/.env"
+    TABLE_COUNT=$($MYSQL_CMD -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}';")
+    if [ "${TABLE_COUNT}" != "0" ]; then
+        echo "ERROR: Database '${DB_NAME}' already has tables but .env is missing. Nothing was changed." >&2
+        echo "       Restore the original .env: a new ENCRYPTION_KEY could not read the saved bank account numbers." >&2
+        exit 1
+    fi
+
+    echo "==> Creating MySQL database '${DB_NAME}', its user, and .env..."
+    DB_PASS="ht_$(openssl rand -hex 12)"
+    # SQL goes through stdin so the password never appears in the process list
+    $MYSQL_CMD <<EOF
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
+ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
+FLUSH PRIVILEGES;
+EOF
+    (umask 077; cat <<EOF > "${ROOT_DIR}/.env"
 DB_PROVIDER="mysql"
-DATABASE_URL="${MYSQL_URL}"
+DATABASE_URL="mysql://${DB_USER}:${DB_PASS}@127.0.0.1:3306/${DB_NAME}"
 PORT=3000
 NODE_ENV=production
-JWT_SECRET=${JWT_SECRET}
+JWT_SECRET=$(openssl rand -hex 32)
 JWT_EXPIRES_IN=7d
-ENCRYPTION_KEY=${ENCRYPTION_KEY}
+ENCRYPTION_KEY=$(openssl rand -hex 16)
 FORCE_HTTPS=true
 CLIENT_URL=https://${PUBLIC_IP}:3424
 EOF
-    echo "==> Created ${ROOT_DIR}/.env with MySQL configuration."
+    )
+    echo "==> Created ${ROOT_DIR}/.env. Keep a private copy: it holds the encryption key."
 else
-    # Update existing .env if it was pointing to SQLite or had an invalid URL
-    if grep -q "sqlite" "${ROOT_DIR}/.env" || grep -q 'DATABASE_URL="file:' "${ROOT_DIR}/.env" || grep -q 'DATABASE_URL=file:' "${ROOT_DIR}/.env" || grep -q 'DATABASE_URL=.*dev\.db' "${ROOT_DIR}/.env"; then
-        echo "==> Migrating existing .env from SQLite to MySQL..."
-        sed -i -E 's|^DB_PROVIDER=.*|DB_PROVIDER="mysql"|' "${ROOT_DIR}/.env"
-        sed -i -E "s|^DATABASE_URL=.*|DATABASE_URL=\"${MYSQL_URL}\"|" "${ROOT_DIR}/.env"
-        echo "==> Updated ${ROOT_DIR}/.env to MySQL."
-    elif ! grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-        echo "DATABASE_URL=\"${MYSQL_URL}\"" >> "${ROOT_DIR}/.env"
-    fi
+    echo "==> Using the existing .env and its database."
 fi
 
-# Export all environment variables from .env to child processes (Prisma, Node, PM2)
-if [ -f "${ROOT_DIR}/.env" ]; then
-    set -a
-    source "${ROOT_DIR}/.env"
-    set +a
-fi
+# 5. Pull, build, back up, update tables, restart
+bash "${SCRIPT_DIR}/update.sh"
 
-# 5. Install dependencies (force install devDependencies for build tools like typescript and vite)
-echo "==> Installing dependencies (including build tools & type definitions)..."
-NODE_ENV=development npm install --include=dev --legacy-peer-deps
+# 6. First-time accounts and items. The seed does nothing when the database has any data.
+npm run db:seed
 
-# 6. Generate Prisma Client & Sync DB schema with MySQL
-echo "==> Configuring Prisma schema for MySQL..."
-if [ -f "${ROOT_DIR}/prisma/schema.mysql.prisma" ]; then
-    cp "${ROOT_DIR}/prisma/schema.mysql.prisma" "${ROOT_DIR}/prisma/schema.prisma"
-else
-    sed -i -E 's/provider\s*=\s*"sqlite"/provider = "mysql"/' "${ROOT_DIR}/prisma/schema.prisma"
-fi
-
-echo "==> Updating database schema (MySQL)..."
-npm run db:generate
-npm run db:push
-
-# 7. Seed initial data if database is empty
-USER_COUNT=$(npx tsx -e "import { PrismaClient } from '@prisma/client'; const p = new PrismaClient(); p.user.count().then(c => { console.log(c); p.\$disconnect(); }).catch(() => { console.log(0); p.\$disconnect(); });" 2>/dev/null || echo "0")
-if [ "${USER_COUNT}" = "0" ]; then
-    echo "==> Empty database detected (0 users). Seeding initial accounts & items into MySQL..."
-    npm run db:seed
-else
-    echo "==> Existing data detected (${USER_COUNT} users found). Preserving data."
-fi
-
-# 8. Build server and client
-echo "==> Building application..."
-npm run build
-
-# 9. Start or reload PM2 process
-echo "==> Starting / Reloading PM2..."
-if pm2 list | grep -q "uzhunnungal-traders"; then
-    pm2 restart ecosystem.config.cjs --update-env
-else
-    pm2 start ecosystem.config.cjs
-fi
-pm2 save
-
-# 10. Provision self-signed upstream TLS and Nginx configuration
+# 7. Provision self-signed upstream TLS and Nginx configuration
 echo "==> Configuring SSL Certificates and Nginx..."
 
 # Ensure Nginx is installed
@@ -275,7 +223,7 @@ echo "==> Nginx HTTPS on port 3424 verified; port 80 is closed."
 
 echo "=========================================="
 echo " Deployment completed successfully!       "
-echo " Database: MySQL (${DB_NAME})             "
+echo " Next updates: bash deploy/update.sh      "
 echo " App (HTTPS): https://${PUBLIC_IP}:3424   "
 echo " Status:      pm2 status                  "
 echo " Logs:        pm2 logs uzhunnungal-traders"

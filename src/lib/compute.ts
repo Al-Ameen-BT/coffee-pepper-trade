@@ -265,7 +265,15 @@ export interface LedgerRowResult {
   debit: string;
   credit: string;
   balance: string;
-  kind: "lot" | "pay";
+  kind: "lot" | "pay" | "loan";
+}
+
+function withRunningBalance(rows: LedgerRowResult[]): LedgerRowResult[] {
+  let bal = 0;
+  return rows.map((r) => {
+    bal += Number(r.debit) - Number(r.credit);
+    return { ...r, balance: bal.toFixed(2) };
+  });
 }
 
 export function ledgerRows(
@@ -306,11 +314,45 @@ export function ledgerRows(
 
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.particular.localeCompare(b.particular));
 
-  let bal = 0;
-  return rows.map((r) => {
-    bal += Number(r.debit) - Number(r.credit);
-    return { ...r, balance: bal.toFixed(2) };
+  return withRunningBalance(rows);
+}
+
+const LOAN_LABELS: Record<string, string> = {
+  LOAN_GIVEN: "Loan given",
+  LOAN_TAKEN: "Loan taken",
+  ADVANCE_GIVEN: "Advance given",
+  ADVANCE_TAKEN: "Advance received",
+};
+
+/**
+ * A party's loans and advances as Dr/Cr rows: money we gave is a debit, money
+ * we took a credit, and every adjustment or repayment is the opposite entry.
+ * Kept apart from the cash ledger so the cash outstanding is not changed.
+ */
+export function loanRows(loans: any[]): LedgerRowResult[] {
+  const rows: LedgerRowResult[] = [];
+  const add = (date: Date, particular: string, amount: number, debit: boolean) => rows.push({
+    date: date.toISOString().slice(0, 10), particular,
+    debit: debit ? amount.toFixed(2) : "0", credit: debit ? "0" : amount.toFixed(2),
+    balance: "0", kind: "loan",
   });
+
+  for (const l of loans) {
+    const given = l.kind === "LOAN_GIVEN" || l.kind === "ADVANCE_GIVEN";
+    const label = LOAN_LABELS[l.kind];
+    add(l.date, `${label} · ${l.fund.name}${l.notes ? " · " + l.notes : ""}`, l.amount, given);
+    for (const a of l.adjustments) {
+      const against = a.fixing
+        ? `bill ${a.fixing.billNo} (${a.fixing.kg} kg @ ₹${a.fixing.rate})`
+        : `payment ${a.payment?.billNo ?? "—"}`;
+      add(a.date, `${label} adjusted against ${against}`, a.amount, !given);
+    }
+    for (const r of l.repayments) add(r.date, `${label} repaid · ${r.fund.name}`, r.amount, !given);
+  }
+
+  // Stable sort: on one date, money given or taken stays above what reduced it
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  return withRunningBalance(rows);
 }
 
 // ─── Cash reports (P&L + Balance Sheet) ──────────────────────────────────────

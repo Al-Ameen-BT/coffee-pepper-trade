@@ -71,7 +71,7 @@ export async function createInvoiceFromFixings(
   const subtotal = round2(lines.reduce((s: number, l: any) => s + l.amount, 0));
   const cgstAmount = round2(lines.reduce((s: number, l: any) => s + l.cgstAmount, 0));
   const sgstAmount = round2(lines.reduce((s: number, l: any) => s + l.sgstAmount, 0));
-  const tcsAmount = round2(input.tcsAmount || 0);
+  const tcsAmount = round2(input.tcsAmount ?? billable.reduce((s: number, f: any) => s + (f.tcsAmount || 0), 0));
   const tdsAmount = round2(payment.tdsAmount || 0);
   const taxableValue = subtotal;
 

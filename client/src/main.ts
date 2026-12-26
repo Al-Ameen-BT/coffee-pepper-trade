@@ -111,11 +111,8 @@ export function renderShell(content: string): void {
       <a href="#page" class="skip-link">Skip to content</a>
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark">CP</div>
-          <div>
-            <h1>Uzhunnungal Traders</h1>
-            <p>Hill Produce Dealer · Coffee · Black Pepper</p>
-          </div>
+          <img src="/logo-light.png" alt="Uzhunnungal Traders" width="406" height="224">
+          <p>Hill Produce Dealer · Coffee · Black Pepper</p>
         </div>
         <nav aria-label="Main navigation">${nav}</nav>
         <div class="sidebar-footer">

@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { esc, money, kg } from "../format.js";
+import { letterhead } from "../components/letterhead.js";
 import { toast } from "../main.js";
 import type { InvoiceDTO } from "../../../shared/types.js";
 
@@ -46,26 +47,13 @@ export async function render(): Promise<void> {
       <button class="btn secondary" onclick="goBack()">Back</button>
       <button class="btn secondary" onclick="copyInvoiceLink()">Copy link</button>
       <button class="btn secondary" onclick="shareInvoice()">Share</button>
-      <button class="btn gold" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn clay" onclick="window.print()">Print / Save PDF</button>
     </div>
 
-    <div class="print-doc">
+    ${letterhead(c, `
       <div class="center" style="margin-bottom: var(--s2)">
         <p class="doc-title" style="margin: 0">${isPurchase ? "Purchase Invoice" : "TAX INVOICE CUM BILL OF SUPPLY"}</p>
         ${isPurchase ? `<p class="doc-sub" style="margin: 2px 0 0; font-size: 12px; font-weight: 600;">(purchase from unregistered)</p>` : ""}
-      </div>
-
-      <div class="print-head">
-        <div>
-          <h1>${esc(c.name)}</h1>
-          <p><strong>${esc(c.tagline)}</strong></p>
-          <p class="doc-sub">${esc(c.address)}</p>
-        </div>
-        <div class="right">
-          <p><strong>GSTIN:</strong> ${esc(c.gstin)}</p>
-          <p><strong>Phone:</strong> ${esc(c.phone)}</p>
-          <p><strong>State:</strong> ${esc(c.state)}, <strong>Code:</strong> ${esc(c.stateCode)}</p>
-        </div>
       </div>
 
       <div class="print-meta">
@@ -144,7 +132,7 @@ export async function render(): Promise<void> {
           <div class="sign-box-line">Authorised Signatory</div>
         </div>
       </div>
-    </div>
+    `)}
   `;
 
   (window as any).copyInvoiceLink = async () => {

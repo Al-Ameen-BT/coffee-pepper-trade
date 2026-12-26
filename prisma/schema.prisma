@@ -160,6 +160,7 @@ model Fixing {
   paymentId String?
   payment   Payment? @relation(fields: [paymentId], references: [id])
   invoiceLine InvoiceLine?
+  adjustments AdvanceAdjustment[]
   createdAt DateTime @default(now())
 
   @@index([lotId])
@@ -222,8 +223,11 @@ model Loan {
 
 model AdvanceAdjustment {
   id        String   @id @default(cuid())
-  paymentId String
-  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  /// Set when a payment deducted the advance; fixingId when price fixing did.
+  paymentId String?
+  payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  fixingId  String?
+  fixing    Fixing?  @relation(fields: [fixingId], references: [id], onDelete: Cascade)
   loanId    String
   loan      Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
   amount    Float
@@ -232,6 +236,7 @@ model AdvanceAdjustment {
   createdAt DateTime @default(now())
 
   @@index([paymentId])
+  @@index([fixingId])
   @@index([loanId])
 }
 
@@ -332,6 +337,7 @@ model CompanyInfo {
   pincode     String  @default("673591")
   stateCode   String?
   phone       String
+  email       String?
   bankName    String?
   bankAccount String?
   bankIfsc    String?

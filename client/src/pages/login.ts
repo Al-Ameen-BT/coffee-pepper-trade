@@ -6,7 +6,7 @@ export function renderLogin(): void {
   document.getElementById("app")!.innerHTML = `
     <div class="login-page">
       <div class="login-box">
-        <h1>Uzhunnungal Traders</h1>
+        <h1><img src="/logo.png" alt="Uzhunnungal Traders" width="406" height="224"></h1>
         <p>Coffee · Black Pepper trading management</p>
         <div id="login-error" class="alert error" role="alert" hidden></div>
         <form id="login-form" class="stack">
@@ -18,10 +18,15 @@ export function renderLogin(): void {
           <label>Password
             <input required type="password" name="password" placeholder="Enter password" autocomplete="current-password">
           </label>
-          <button class="btn gold block" type="submit">Sign In</button>
+          <button class="btn block" type="submit">Sign In</button>
         </form>
         <p class="app-version">Version ${APP_VERSION}</p>
       </div>
+      <!-- The logo's swoosh, enlarged -->
+      <svg class="login-swoosh" viewBox="0 0 1440 336" preserveAspectRatio="none" aria-hidden="true">
+        <path class="swoosh-leaf" d="M0 176 C 380 330 980 318 1440 0 L 1440 26 C 990 338 370 338 0 176 Z"/>
+        <path class="swoosh-clay" d="M0 206 C 370 346 990 344 1440 48 L 1440 122 C 1010 368 360 362 0 206 Z"/>
+      </svg>
     </div>
   `;
 

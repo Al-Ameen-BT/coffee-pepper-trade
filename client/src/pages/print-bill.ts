@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { money, kg, esc } from "../format.js";
+import { letterhead } from "../components/letterhead.js";
 
 export async function render(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
@@ -50,7 +51,7 @@ export async function render(): Promise<void> {
           Record and price a trade in the ${kind === "SALE" ? "Sales" : "Purchases"} module first.
         </p>
         <div style="display: flex; gap: 12px; justify-content: center;">
-          <a href="${kind === "SALE" ? "/sales" : "/purchases"}" class="btn gold">Go to ${kind === "SALE" ? "Sales" : "Purchases"}</a>
+          <a href="${kind === "SALE" ? "/sales" : "/purchases"}" class="btn clay">Go to ${kind === "SALE" ? "Sales" : "Purchases"}</a>
           <button class="btn secondary" onclick="goBack()">Back</button>
         </div>
       </div>
@@ -82,28 +83,14 @@ export async function render(): Promise<void> {
           </select>
         </label>
         ` : ""}
-        <button class="btn gold" onclick="window.print()">Print ${isPurchase ? "Purchase Invoice" : "Tax Invoice Cum Bill of Supply"}</button>
+        <button class="btn clay" onclick="window.print()">Print ${isPurchase ? "Purchase Invoice" : "Tax Invoice Cum Bill of Supply"}</button>
       </div>
 
-      <div class="print-doc bb ${isPurchase ? "purchase-invoice" : "tax-supply-invoice"}">
-        <!-- Header band -->
-        <div class="bb-head">
-          <div>
-            <span class="bb-form-name">
-              ${isPurchase
-                ? "PURCHASE INVOICE"
-                : "TAX INVOICE CUM BILL OF SUPPLY"}
-            </span>
-            ${isPurchase ? `<div style="font-size: 10.5px; font-weight: 600; text-align: center; margin-top: 3px; color: #333; letter-spacing: 0.02em;">(purchase from unregistered)</div>` : ""}
-          </div>
-          <div class="bb-head-center">
-            <h1>${esc(COMPANY.name).toUpperCase()}</h1>
-            <p class="bb-tagline">${esc(COMPANY.tagline)}</p>
-            <p class="bb-addr">${esc(COMPANY.address)} · Pin Code: <strong>${esc(COMPANY.pincode)}</strong></p>
-          </div>
-          <div class="bb-head-right">Phone: ${esc(COMPANY.phone)}</div>
+      ${letterhead(COMPANY, `
+        <div class="bb-title">
+          ${isPurchase ? "PURCHASE INVOICE" : "TAX INVOICE CUM BILL OF SUPPLY"}
+          ${isPurchase ? "<small>(purchase from unregistered)</small>" : ""}
         </div>
-        <div class="bb-gstin">GSTIN: ${esc(COMPANY.gstin)}</div>
 
         <!-- Top Information: two ruled columns -->
         <div class="bb-info">
@@ -320,7 +307,7 @@ export async function render(): Promise<void> {
             <p class="bb-sign">(Authorised Signatory)</p>
           </section>
         </div>
-      </div>
+      `, `bb ${isPurchase ? "purchase-invoice" : "tax-supply-invoice"}`)}
     `;
 
     const selector = document.getElementById("invoice-selector") as HTMLSelectElement | null;

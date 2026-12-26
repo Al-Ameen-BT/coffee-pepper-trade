@@ -142,7 +142,7 @@ export async function render(): Promise<void> {
           </div>
           <label>Notes <input name="notes" placeholder="Cheque no., UPI, receipt no."></label>
           <div class="actions">
-            <button class="btn gold" type="submit">Confirm Repayment</button>
+            <button class="btn clay" type="submit">Confirm Repayment</button>
             <button class="btn secondary" type="button" data-close-modal onclick="closeModal()">Cancel</button>
           </div>
         </form>

@@ -25,7 +25,7 @@ export async function render(): Promise<void> {
         <label class="field-inline">From <input type="date" id="stmt-from" value="${from}"></label>
         <label class="field-inline">To <input type="date" id="stmt-to" value="${to}"></label>
         <button class="btn" type="button" id="stmt-apply">Refresh</button>
-        <button class="btn gold" type="button" id="stmt-print">Print / Save PDF</button>
+        <button class="btn clay" type="button" id="stmt-print">Print / Save PDF</button>
       </div>
     </div>
     <p class="note no-print">Period: ${esc(period)} · ${pnl.payCount} payment(s) · ${pnl.loanCount} loan/advance entry(ies). Unpaid purchase/sale lots are excluded.</p>

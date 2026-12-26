@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:client": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc --noEmit -p tsconfig.client.json && vite build",
     "build:server": "tsc",
     "version:check": "node scripts/check-version.mjs",
     "start": "node dist/src/index.js",

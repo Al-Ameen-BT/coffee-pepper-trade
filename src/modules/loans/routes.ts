@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../auth/middleware.js";
 import { ApiError } from "../../lib/errorHandler.js";
+import { applyAdvances } from "../../lib/advances.js";
 import type { LoanDTO } from "../../../shared/types.js";
 
 export const loansRouter = Router();
@@ -65,14 +66,27 @@ loansRouter.get("/", async (req, res, next) => {
 loansRouter.post("/", async (req, res, next) => {
   try {
     const data = loanSchema.parse(req.body);
-    const loan = await prisma.loan.create({
-      data: {
-        partyId: data.partyId, date: new Date(data.date), amount: data.amount,
-        balanceAmount: data.amount, status: "ACTIVE",
-        kind: data.kind, fundId: data.fundId, itemId: data.itemId || null,
-        method: data.method || null, purpose: data.purpose || null, notes: data.notes || null,
-      },
-      include,
+    const loan = await prisma.$transaction(async (tx) => {
+      const created = await tx.loan.create({
+        data: {
+          partyId: data.partyId, date: new Date(data.date), amount: data.amount,
+          balanceAmount: data.amount, status: "ACTIVE",
+          kind: data.kind, fundId: data.fundId, itemId: data.itemId || null,
+          method: data.method || null, purpose: data.purpose || null, notes: data.notes || null,
+        },
+      });
+      // An advance entered late still covers unpaid bills fixed on or after its date
+      if (data.kind === "ADVANCE_GIVEN" || data.kind === "ADVANCE_TAKEN") {
+        const fixings = await tx.fixing.findMany({
+          where: {
+            paymentId: null, date: { gte: created.date },
+            lot: { partyId: data.partyId, kind: data.kind === "ADVANCE_GIVEN" ? "PURCHASE" : "SALE" },
+          },
+          orderBy: { date: "asc" },
+        });
+        for (const f of fixings) await applyAdvances(tx, f.id, created.id);
+      }
+      return tx.loan.findUniqueOrThrow({ where: { id: created.id }, include });
     });
     res.status(201).json(toDTO(loan));
   } catch (err) { next(err); }

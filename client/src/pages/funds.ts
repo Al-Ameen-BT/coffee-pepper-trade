@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { esc, money, fundType } from "../format.js";
+import { renderShell, toast, openModal, closeModal } from "../main.js";
 import { modalForm, doubleVerifyModalForm, setupDoubleVerification } from "../components/modal.js";
 import type { FundDTO } from "../../../shared/types.js";
 

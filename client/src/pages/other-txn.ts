@@ -85,7 +85,7 @@ export async function render(): Promise<void> {
           <label>Date <input required type="date" name="date" value="${today()}"></label>
         </div>
         <label>Description <input name="description" placeholder="Optional details" maxlength="200"></label>
-        <div class="actions"><button class="btn gold" type="submit" id="txn-save">Save transaction</button></div>
+        <div class="actions"><button class="btn clay" type="submit" id="txn-save">Save transaction</button></div>
       </form>
       `}
     </div>

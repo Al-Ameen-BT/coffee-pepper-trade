@@ -4,6 +4,7 @@
 
 import { api } from "../api.js";
 import { esc } from "../format.js";
+import { letterhead } from "../components/letterhead.js";
 import type { CompanyInfoDTO } from "../../../shared/types.js";
 
 const EMPTY_ROWS = 5;
@@ -58,21 +59,11 @@ export async function render(): Promise<void> {
       <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
         <input type="checkbox" id="toggle-serial"> Pre-fill Serial (${esc(serial.serial)})
       </label>
-      <button class="btn gold" onclick="window.print()">Print Blank Tax Invoice</button>
+      <button class="btn clay" onclick="window.print()">Print Blank Tax Invoice</button>
     </div>
 
-    <div class="print-doc bb tax-supply-invoice">
-      <!-- Header band -->
-      <div class="bb-head">
-        <div><span class="bb-form-name">TAX INVOICE CUM BILL OF SUPPLY</span></div>
-        <div class="bb-head-center">
-          <h1>${esc(COMPANY.name).toUpperCase()}</h1>
-          <p class="bb-tagline">${esc(COMPANY.tagline)}</p>
-          <p class="bb-addr">${esc(COMPANY.address)}</p>
-        </div>
-        <div class="bb-head-right">Phone : ${esc(COMPANY.phone)}</div>
-      </div>
-      <div class="bb-gstin">GSTIN : ${esc(COMPANY.gstin)}</div>
+    ${letterhead(COMPANY, `
+      <div class="bb-title">TAX INVOICE CUM BILL OF SUPPLY</div>
 
       <!-- Top information: two ruled columns -->
       <div class="bb-info">
@@ -178,7 +169,7 @@ export async function render(): Promise<void> {
           <p class="bb-sign">(Authorised Signatory)</p>
         </section>
       </div>
-    </div>
+    `, "bb tax-supply-invoice")}
   `;
 
   const toggle = document.getElementById("toggle-serial") as HTMLInputElement | null;

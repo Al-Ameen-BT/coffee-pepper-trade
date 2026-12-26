@@ -231,12 +231,13 @@ export interface LedgerRow {
   debit: string;
   credit: string;
   balance: string;
-  kind: "lot" | "pay";
+  kind: "lot" | "pay" | "loan";
 }
 
 export interface PartyLedger {
   party: PartyDTO;
   rows: LedgerRow[];
+  loanRows: LedgerRow[];
   totalPaid: string;
   totalReceived: string;
   net: string;
@@ -292,6 +293,7 @@ export interface PartyBill {
   realizedPurchases: PaymentDTO[];
   realizedSales: PaymentDTO[];
   goodsOnFile: LotDTO[];
+  loanRows: LedgerRow[];
   fixings?: FixingDTO[];
 }
 
@@ -304,6 +306,7 @@ export interface CompanyInfoDTO {
   pincode: string;
   stateCode?: string | null;
   phone: string;
+  email: string;
   bankName: string | null;
   bankAccount: string | null;
   bankIfsc: string | null;

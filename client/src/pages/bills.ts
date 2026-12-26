@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { esc, money, kg, today } from "../format.js";
 import { renderShell, toast } from "../main.js";
+import { loanTable } from "../components/loan-rows.js";
 import type { PartyBill, PartyDTO, CompanyInfoDTO } from "../../../shared/types.js";
 
 export async function render(): Promise<void> {
@@ -18,6 +19,14 @@ export async function render(): Promise<void> {
     api.get<PartyBill>(`/bills/${selected.id}`),
     api.get<CompanyInfoDTO>("/settings/company"),
   ]);
+
+  // One bill narrows the lists to its lot, price fixing and payment; otherwise everything is shown
+  const fixings = bill.fixings || [];
+  const picked = fixings.find((f) => f.id === params.get("bill"));
+  const purchases = bill.realizedPurchases.filter((x) => !picked || x.id === picked.paymentId);
+  const sales = bill.realizedSales.filter((x) => !picked || x.id === picked.paymentId);
+  const lots = bill.goodsOnFile.filter((l) => !picked || l.id === picked.lotId);
+  const shownFixings = picked ? [picked] : fixings;
 
   const due = bill.settled ? "Settled" : bill.outstanding.startsWith("-") ? `To pay ${money(bill.outstanding)}` : `To receive ${money(bill.outstanding)}`;
 
@@ -63,21 +72,21 @@ export async function render(): Promise<void> {
         </label>
         <label class="field-inline">Bill Number
           <select id="bill-select">
-            <option value="">-- Select Bill --</option>
-            ${(bill.fixings || []).map(f => f.billNo ? `<option value="${f.id}">${esc(f.billNo)} (${f.date})</option>` : '').join('')}
+            <option value="">All transactions</option>
+            ${fixings.map(f => f.billNo ? `<option value="${f.id}" ${f === picked ? "selected" : ""}>${esc(f.billNo)} (${f.date})</option>` : '').join('')}
           </select>
         </label>
         <a href="/bill-register" data-nav="/bill-register" class="btn secondary">Invoices Register</a>
         <a href="/print-bill?kind=SALE" class="btn secondary">Tax Invoice</a>
-        <button class="btn secondary" type="button" id="print-formal-bill">Open Selected Bill</button>
-        <button class="btn gold" type="button" id="print-selected">Print Statement</button>
+        ${picked ? `<a href="/print-bill?fixingId=${picked.id}" class="btn secondary">Open Selected Bill</a>` : ""}
+        <button class="btn clay" type="button" id="print-selected">Print Statement</button>
       </div>
     </div>
 
     <div class="card" id="bill">
       <div class="print-head">
         <div>
-          <div class="bill-brand">${esc(company.name)}</div>
+          <div class="bill-brand"><img class="letterhead-mark" src="/logo-mark.png" alt="">${esc(company.name)}</div>
           <div class="note">Party statement · Cash accounting (realized on payment)</div>
         </div>
         <div class="right">
@@ -88,13 +97,14 @@ export async function render(): Promise<void> {
         </div>
       </div>
       <p class="bill-outstanding"><strong>Outstanding:</strong> ${due} · Outflow ${money(bill.totalPaid)} · Inflow ${money(bill.totalReceived)}</p>
+      <p class="note">Showing ${picked ? `bill ${esc(picked.billNo || "")} only. Outstanding, loans and advances are for the whole account.` : "all transactions of this party."}</p>
       <h3>Realized purchases (items bought — via payment)</h3>
-      <div class="table-wrap"><table><thead><tr><th class="no-print"><span class="sr-only">Select</span></th><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col">Item</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th><th scope="col">Account</th><th scope="col">Notes</th></tr></thead><tbody>${rowPay(bill.realizedPurchases, true)}</tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th class="no-print"><span class="sr-only">Select</span></th><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col">Item</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th><th scope="col">Account</th><th scope="col">Notes</th></tr></thead><tbody>${rowPay(purchases, true)}</tbody></table></div>
       <h3>Realized sales (items sold — via payment)</h3>
-      <div class="table-wrap"><table><thead><tr><th class="no-print"><span class="sr-only">Select</span></th><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col">Item</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th><th scope="col">Account</th><th scope="col">Notes</th></tr></thead><tbody>${rowPay(bill.realizedSales, false)}</tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th class="no-print"><span class="sr-only">Select</span></th><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col">Item</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th><th scope="col">Account</th><th scope="col">Notes</th></tr></thead><tbody>${rowPay(sales, false)}</tbody></table></div>
       <h3>Goods on file (not realized until payment)</h3>
       <div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Item</th><th scope="col" class="num">Total weight</th><th scope="col" class="num">Price-fixed</th><th scope="col" class="num">Pending (unpriced)</th><th scope="col">Notes</th></tr></thead><tbody>
-        ${bill.goodsOnFile.length ? bill.goodsOnFile.map((l) => `
+        ${lots.length ? lots.map((l) => `
           <tr>
             <td>${l.date}</td>
             <td>${l.kind === "PURCHASE" ? "Purchase lot" : "Sale lot"}</td>
@@ -105,7 +115,7 @@ export async function render(): Promise<void> {
             <td>${esc(l.notes || "")}</td>
           </tr>
         `).join("") : `<tr><td colspan="7" class="empty">No goods lots</td></tr>`}
-        ${[...weightTotals.values()].map((t) => `
+        ${picked ? "" : [...weightTotals.values()].map((t) => `
           <tr>
             <td colspan="3"><strong>Total ${esc(t.label)}</strong></td>
             <td class="num"><strong>${kg(t.total)}</strong></td>
@@ -115,9 +125,11 @@ export async function render(): Promise<void> {
           </tr>
         `).join("")}
       </tbody></table></div>
+      <h3>Loans & advances (reduced as prices are fixed)</h3>
+      <div class="table-wrap">${loanTable(bill.loanRows)}</div>
       <h3>Price fixings</h3>
       <div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Bill No.</th><th scope="col" class="num">Kg</th><th scope="col" class="num">Rate</th><th scope="col">Notes</th><th scope="col">Action</th></tr></thead><tbody>
-        ${(bill.fixings || []).length ? (bill.fixings || []).map((f) => `
+        ${shownFixings.length ? shownFixings.map((f) => `
           <tr>
             <td>${f.date}</td>
             <td>${esc(f.billNo || "—")}</td>
@@ -135,32 +147,38 @@ export async function render(): Promise<void> {
     window.location.href = `/bills?party=${(e.target as HTMLSelectElement).value}`;
   });
 
+  document.getElementById("bill-select")!.addEventListener("change", (e) => {
+    const id = (e.target as HTMLSelectElement).value;
+    window.location.href = `/bills?party=${selected.id}${id ? `&bill=${id}` : ""}`;
+  });
+
   document.getElementById("print-selected")!.addEventListener("click", () => {
     const selectedRows = Array.from(document.querySelectorAll('.stmt-cb:checked')).map(cb => {
       const data = (cb as HTMLElement).dataset.json;
       return data ? JSON.parse(data) : null;
     }).filter(Boolean);
 
-    if (selectedRows.length === 0) {
-      toast("Select at least one transaction to print.", "error");
+    // Nothing ticked prints what the page shows: the whole account, or the chosen bill
+    const none = selectedRows.length === 0;
+    const transactions = none
+      ? [...purchases.map((x) => ({ ...x, isDebit: true })), ...sales.map((x) => ({ ...x, isDebit: false }))]
+      : selectedRows;
+
+    if (transactions.length + bill.goodsOnFile.length + bill.loanRows.length === 0) {
+      toast("Nothing to print for this party yet.", "error");
       return;
     }
 
     sessionStorage.setItem("print-statement-data", JSON.stringify({
       party: bill.party,
-      transactions: selectedRows
+      transactions,
+      weights: [...weightTotals.values()],
+      loanRows: bill.loanRows,
+      ...(none && {
+        lots: picked ? undefined : bill.goodsOnFile,
+        fixings: shownFixings.map((f) => ({ ...f, lot: bill.goodsOnFile.find((l) => l.id === f.lotId) })),
+      }),
     }));
     window.location.href = "/print-statement";
   });
-
-  
-  document.getElementById("print-formal-bill")!.addEventListener("click", () => {
-    const sel = document.getElementById("bill-select") as HTMLSelectElement;
-    if (!sel.value) {
-      toast("Please select a bill number first", "error");
-      return;
-    }
-    window.location.href = "/print-bill?fixingId=" + sel.value;
-  });
-
 }

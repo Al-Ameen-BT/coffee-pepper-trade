@@ -164,7 +164,7 @@ export async function render(): Promise<void> {
             <label>Fund account <select name="fundId" id="fix-fund"></select></label>
           </div>
           <div class="actions">
-            <button class="btn gold" type="submit">Save tranche</button>
+            <button class="btn clay" type="submit">Save tranche</button>
             <button class="btn secondary" type="button" data-close-modal onclick="closeModal()">Cancel</button>
           </div>
         </form>
@@ -180,7 +180,7 @@ export async function render(): Promise<void> {
         e.preventDefault();
         const fd = new FormData(e.target as HTMLFormElement);
         try {
-          await api.post(`/lots/${lotId}/fixings`, {
+          const { advanceApplied } = await api.post<{ advanceApplied: number }>(`/lots/${lotId}/fixings`, {
             date: fd.get("date"),
             kg: Number(fd.get("kg")),
             rate: Number(fd.get("rate")),
@@ -191,7 +191,7 @@ export async function render(): Promise<void> {
             fundId: fd.get("fundId") || undefined,
           });
           closeModal();
-          toast("Price fixed", "success");
+          toast(advanceApplied > 0 ? `Price fixed. ${money(advanceApplied)} adjusted from advance.` : "Price fixed", "success");
           render();
         } catch (err) {
           toast(err instanceof Error ? err.message : "Failed", "error");

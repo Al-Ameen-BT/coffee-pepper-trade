@@ -5,18 +5,31 @@ import { encrypt } from "../src/lib/crypto.js";
 const prisma = new PrismaClient();
 
 async function main() {
+  // Seeding must never destroy real records: a database with data is left alone, and a
+  // failed count throws instead of looking empty.
+  const counts = await Promise.all([
+    prisma.user.count(), prisma.party.count(), prisma.lot.count(), prisma.payment.count(),
+    prisma.loan.count(), prisma.fund.count(), prisma.item.count(),
+  ]);
+  if (counts.some((n) => n > 0)) {
+    if (!process.argv.includes("--reset")) {
+      console.log("Database already has data. Nothing was changed.");
+      return;
+    }
+    if (process.env.NODE_ENV === "production" || !process.env.DATABASE_URL?.startsWith("file:")) {
+      throw new Error("--reset deletes everything and only works on a local SQLite database.");
+    }
+    await prisma.fixing.deleteMany();
+    await prisma.payment.deleteMany();
+    await prisma.loan.deleteMany();
+    await prisma.lot.deleteMany();
+    await prisma.party.deleteMany();
+    await prisma.item.deleteMany();
+    await prisma.fund.deleteMany();
+    await prisma.session.deleteMany();
+    await prisma.user.deleteMany();
+  }
   console.log("Seeding database...");
-
-  // Clear existing data
-  await prisma.fixing.deleteMany();
-  await prisma.payment.deleteMany();
-  await prisma.loan.deleteMany();
-  await prisma.lot.deleteMany();
-  await prisma.party.deleteMany();
-  await prisma.item.deleteMany();
-  await prisma.fund.deleteMany();
-  await prisma.session.deleteMany();
-  await prisma.user.deleteMany();
 
   // Create admin user
   const adminHashed = await bcrypt.hash("admin12345", 12);

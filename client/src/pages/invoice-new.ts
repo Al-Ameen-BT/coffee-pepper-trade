@@ -72,7 +72,7 @@ export async function render(): Promise<void> {
           </div>
           <label>Notes <input name="notes" placeholder="Optional note printed on the invoice"></label>
           <div class="actions">
-            <button class="btn gold" type="submit" id="invoice-save">Create invoice</button>
+            <button class="btn clay" type="submit" id="invoice-save">Create invoice</button>
           </div>
         </form>
         `}
@@ -113,7 +113,6 @@ export async function render(): Promise<void> {
         date: payment.date,
         kind: payment.tradeType,
         fixingIds,
-        tcsAmount: Number(payment.advanceDeducted || 0),
         notes: fd.get("notes") || undefined,
       });
       toast(`Invoice ${invoice.billNo} created`, "success");
